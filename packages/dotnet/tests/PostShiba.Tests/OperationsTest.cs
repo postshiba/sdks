@@ -10,7 +10,7 @@ public class OperationsTest
     public async Task Every_contract_operation()
     {
         var ops = All().ToList();
-        Assert.Equal(66, ops.Count);
+        Assert.Equal(117, ops.Count);
 
         foreach (var op in ops)
         {
@@ -21,11 +21,21 @@ public class OperationsTest
                 var bytes = await op.Download!(harness.Client);
                 Assert.Equal(new byte[] { 1, 2, 3 }, bytes);
             }
+            else if (op.Text is not null)
+            {
+                harness.Handler.Respond = () => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(op.Response, System.Text.Encoding.UTF8, "message/rfc822")
+                };
+                var text = await op.Text(harness.Client);
+                Assert.Equal(op.Response, text);
+            }
             else
             {
                 harness.Handler.Respond = () => MockHandler.Json(HttpStatusCode.OK, op.Response);
                 var result = await op.Call(harness.Client);
                 Assert.NotEqual(JsonValueKind.Undefined, result.ValueKind);
+                AssertJsonContains(op.Response, result.GetRawText());
             }
 
             Assert.True(harness.Handler.Method == op.Method, $"{op.Name} method");
@@ -34,6 +44,8 @@ public class OperationsTest
                 $"{op.Name} path {harness.Handler.Uri}");
             if (op.Request is not null)
                 AssertJsonContains(op.Request, harness.Handler.Body!);
+            else if (op.Method == HttpMethod.Get || op.Method == HttpMethod.Delete)
+                Assert.True(harness.Handler.Body is null, $"{op.Name} body");
         }
     }
 
@@ -122,6 +134,74 @@ public class OperationsTest
         yield return JsonOp("firewall.update", HttpMethod.Patch, "/api/v1/teams/KjkAJW/firewall", c => c.Firewall.UpdateAsync(Catalog.Json("firewall_update_request")), "firewall", "firewall_update_request");
         yield return JsonOp("firewall.addEntry", HttpMethod.Post, "/api/v1/teams/KjkAJW/firewall_entries", c => c.Firewall.AddEntryAsync(Catalog.Json("firewall_entry_create_request")), "firewall_entry", "firewall_entry_create_request");
         yield return JsonOp("firewall.deleteEntry", HttpMethod.Delete, "/api/v1/firewall_entries/BnMkLo", c => c.Firewall.DeleteEntryAsync("BnMkLo"), "empty");
+        yield return JsonOp("emails.sendBulk", HttpMethod.Post, "/api/v1/emails/bulk", c => c.Emails.SendBulkAsync(Catalog.Json("bulk_send_request")), "bulk_send_accepted", "bulk_send_request");
+        yield return JsonOp("emails.listBulk", HttpMethod.Get, "/api/v1/emails/bulk?reference=invites-2026-11-28", c => c.Emails.ListBulkAsync("invites-2026-11-28"), "bulk_send_list");
+        yield return JsonOp("emails.getBulk", HttpMethod.Get, "/api/v1/emails/bulk/bLkSnD", c => c.Emails.GetBulkAsync("bLkSnD"), "bulk_send");
+        yield return JsonOp("clusters.reactivate", HttpMethod.Post, "/api/v1/clusters/NmQpXr/reactivate", c => c.Clusters.ReactivateAsync("NmQpXr"), "cluster_reactivated");
+        yield return JsonOp("clusters.setAutoBoost", HttpMethod.Patch, "/api/v1/clusters/NmQpXr/auto_boost", c => c.Clusters.SetAutoBoostAsync("NmQpXr", Catalog.Json("cluster_auto_boost_request")), "cluster_auto_boost", "cluster_auto_boost_request");
+        yield return JsonOp("network.warmup", HttpMethod.Post, "/api/v1/teams/KjkAJW/network/warmup", c => c.Network.WarmupAsync(Catalog.Json("network_warmup_request")), "network_warmup", "network_warmup_request");
+        yield return JsonOp("ipPools.list", HttpMethod.Get, "/api/v1/teams/KjkAJW/ip_pools?classification=bulk", c => c.IpPools.ListAsync("bulk"), "ip_pool_list");
+        yield return JsonOp("ipPools.get", HttpMethod.Get, "/api/v1/ip_pools/PoOlIp", c => c.IpPools.GetAsync("PoOlIp"), "ip_pool");
+        yield return JsonOp("ipPools.create", HttpMethod.Post, "/api/v1/teams/KjkAJW/ip_pools", c => c.IpPools.CreateAsync(Catalog.Json("ip_pool_create_request")), "ip_pool_created", "ip_pool_create_request");
+        yield return JsonOp("ipPools.update", HttpMethod.Patch, "/api/v1/ip_pools/PoOlIp", c => c.IpPools.UpdateAsync("PoOlIp", Catalog.Json("ip_pool_update_request")), "ip_pool_updated", "ip_pool_update_request");
+        yield return JsonOp("ipPools.delete", HttpMethod.Delete, "/api/v1/ip_pools/PoOlIp", c => c.IpPools.DeleteAsync("PoOlIp"), "ip_pool_deleted");
+        yield return JsonOp("ipPools.addIp", HttpMethod.Post, "/api/v1/ip_pools/PoOlIp/add_ip", c => c.IpPools.AddIpAsync("PoOlIp", Catalog.Json("ip_pool_add_ip_request")), "ip_pool_ip_added", "ip_pool_add_ip_request");
+        yield return JsonOp("ipPools.removeIp", HttpMethod.Post, "/api/v1/ip_pools/PoOlIp/remove_ip", c => c.IpPools.RemoveIpAsync("PoOlIp", Catalog.Json("ip_pool_remove_ip_request")), "ip_pool_ip_removed", "ip_pool_remove_ip_request");
+        yield return JsonOp("ipPools.attach", HttpMethod.Post, "/api/v1/ip_pools/PoOlIp/attach", c => c.IpPools.AttachAsync("PoOlIp", Catalog.Json("ip_pool_attach_request")), "ip_pool_attached", "ip_pool_attach_request");
+        yield return JsonOp("ipPools.detach", HttpMethod.Post, "/api/v1/ip_pools/PoOlIp/detach", c => c.IpPools.DetachAsync("PoOlIp", Catalog.Json("ip_pool_attach_request")), "ip_pool_detached", "ip_pool_attach_request");
+        yield return JsonOp("sendingDomains.flushQueue", HttpMethod.Post, "/api/v1/sending_domains/HsVtYk/flush_queue", c => c.SendingDomains.FlushQueueAsync("HsVtYk"), "sending_domain_flushed");
+        yield return JsonOp("sendingDomains.move", HttpMethod.Post, "/api/v1/sending_domains/HsVtYk/move", c => c.SendingDomains.MoveAsync("HsVtYk", Catalog.Json("sending_domain_move_request")), "sending_domain_moved", "sending_domain_move_request");
+        yield return JsonOp("sendingDomains.canISendThis", HttpMethod.Post, "/api/v1/sending_domains/HsVtYk/can_i_send_this", c => c.SendingDomains.CanISendThisAsync("HsVtYk"), "can_i_send_this_started");
+        yield return JsonOp("sendingDomains.canISendThisResult", HttpMethod.Get, "/api/v1/sending_domains/HsVtYk/can_i_send_this?token=tok_cist", c => c.SendingDomains.CanISendThisResultAsync("HsVtYk", "tok_cist"), "can_i_send_this_ready");
+        yield return JsonOp("tenants.update", HttpMethod.Patch, "/api/v1/tenants/WbLcFd", c => c.Tenants.UpdateAsync("WbLcFd", Catalog.Json("tenant_update_request")), "tenant_updated", "tenant_update_request");
+        yield return JsonOp("tenants.suspend", HttpMethod.Post, "/api/v1/tenants/WbLcFd/suspend", c => c.Tenants.SuspendAsync("WbLcFd"), "tenant_suspended");
+        yield return JsonOp("tenants.resume", HttpMethod.Post, "/api/v1/tenants/WbLcFd/resume", c => c.Tenants.ResumeAsync("WbLcFd"), "tenant_resumed");
+        yield return JsonOp("inboxes.update", HttpMethod.Patch, "/api/v1/inboxes/PqRzMn", c => c.Inboxes.UpdateAsync("PqRzMn", Catalog.Json("inbox_update_request")), "inbox_updated", "inbox_update_request");
+        yield return JsonOp("outboundMessages.list", HttpMethod.Get, "/api/v1/teams/KjkAJW/outbound_messages?q=receipt&before=OuTbMs&limit=25", c => c.OutboundMessages.ListAsync(q: "receipt", before: "OuTbMs", limit: 25), "outbound_message_list");
+        yield return JsonOp("outboundMessages.get", HttpMethod.Get, "/api/v1/outbound_messages/OuTbMs", c => c.OutboundMessages.GetAsync("OuTbMs"), "outbound_message");
+        yield return new Op(
+            "outboundMessages.raw",
+            HttpMethod.Get,
+            "/api/v1/outbound_messages/OuTbMs/raw",
+            _ => Task.FromResult(default(JsonElement)),
+            "From: hello@mail.example.com\r\nTo: you@example.com\r\nSubject: Your receipt\r\n\r\nThanks\r\n",
+            null,
+            false,
+            null,
+            c => c.OutboundMessages.RawAsync("OuTbMs"));
+        yield return new Op(
+            "outboundMessages.downloadAttachment",
+            HttpMethod.Get,
+            "/api/v1/outbound_messages/OuTbMs/attachments/1",
+            _ => Task.FromResult(default(JsonElement)),
+            "{}",
+            null,
+            true,
+            c => c.OutboundMessages.DownloadAttachmentAsync("OuTbMs", 1));
+        yield return JsonOp("outboundRetention.get", HttpMethod.Get, "/api/v1/teams/KjkAJW/outbound_retention", c => c.OutboundRetention.GetAsync(), "outbound_retention");
+        yield return JsonOp("outboundRetention.update", HttpMethod.Patch, "/api/v1/teams/KjkAJW/outbound_retention", c => c.OutboundRetention.UpdateAsync(Catalog.Json("outbound_retention_update_request")), "outbound_retention_updated", "outbound_retention_update_request");
+        yield return JsonOp("dkimSigning.get", HttpMethod.Get, "/api/v1/teams/KjkAJW/dkim_signing", c => c.DkimSigning.GetAsync(), "dkim_signing");
+        yield return JsonOp("dkimSigning.update", HttpMethod.Patch, "/api/v1/teams/KjkAJW/dkim_signing", c => c.DkimSigning.UpdateAsync(Catalog.Json("dkim_signing_update_request")), "dkim_signing_updated", "dkim_signing_update_request");
+        yield return JsonOp("recipients.get", HttpMethod.Get, "/api/v1/teams/KjkAJW/recipients?email=dest%40example.com", c => c.Recipients.GetAsync("dest@example.com"), "recipient");
+        yield return JsonOp("analytics.get", HttpMethod.Get, "/api/v1/teams/KjkAJW/analytics?since=2026-09-15T12%3A00%3A00Z&until=2026-09-16T12%3A00%3A00Z&dimension=mx_provider&min_processed=10&compare=true&compare_since=2026-09-14T12%3A00%3A00Z&compare_until=2026-09-15T12%3A00%3A00Z", c => c.Analytics.GetAsync(since: "2026-09-15T12:00:00Z", until: "2026-09-16T12:00:00Z", dimension: "mx_provider", minProcessed: 10, compare: true, compareSince: "2026-09-14T12:00:00Z", compareUntil: "2026-09-15T12:00:00Z"), "analytics");
+        yield return JsonOp("status.get", HttpMethod.Get, "/api/v1/teams/KjkAJW/status", c => c.Status.GetAsync(), "status");
+        yield return JsonOp("plannedSends.list", HttpMethod.Get, "/api/v1/teams/KjkAJW/planned_sends", c => c.PlannedSends.ListAsync(), "planned_send_list");
+        yield return JsonOp("plannedSends.get", HttpMethod.Get, "/api/v1/planned_sends/PlAnSd", c => c.PlannedSends.GetAsync("PlAnSd"), "planned_send");
+        yield return JsonOp("plannedSends.create", HttpMethod.Post, "/api/v1/teams/KjkAJW/planned_sends", c => c.PlannedSends.CreateAsync(Catalog.Json("planned_send_create_request")), "planned_send_created", "planned_send_create_request");
+        yield return JsonOp("plannedSends.cancel", HttpMethod.Delete, "/api/v1/planned_sends/PlAnSd", c => c.PlannedSends.CancelAsync("PlAnSd"), "planned_send_cancelled");
+        yield return JsonOp("supportTickets.list", HttpMethod.Get, "/api/v1/teams/KjkAJW/support_tickets?all=true", c => c.SupportTickets.ListAsync(all: true), "support_ticket_list");
+        yield return JsonOp("supportTickets.get", HttpMethod.Get, "/api/v1/support_tickets/SuPtKt", c => c.SupportTickets.GetAsync("SuPtKt"), "support_ticket");
+        yield return JsonOp("supportTickets.create", HttpMethod.Post, "/api/v1/teams/KjkAJW/support_tickets", c => c.SupportTickets.CreateAsync(Catalog.Json("support_ticket_create_request")), "support_ticket_created", "support_ticket_create_request");
+        yield return JsonOp("supportTickets.reply", HttpMethod.Post, "/api/v1/support_tickets/SuPtKt/reply", c => c.SupportTickets.ReplyAsync("SuPtKt", Catalog.Json("support_ticket_reply_request")), "support_ticket_replied", "support_ticket_reply_request");
+        yield return JsonOp("smtpCredentials.enable", HttpMethod.Post, "/api/v1/teams/KjkAJW/clusters/NmQpXr/smtp_credentials/RvWsXq/enable", c => c.SmtpCredentials.EnableAsync("NmQpXr", "RvWsXq"), "smtp_credential_enabled");
+        yield return JsonOp("webhooks.sendTest", HttpMethod.Post, "/api/v1/webhook_endpoints/CdFgHj/send_test", c => c.Webhooks.SendTestAsync("CdFgHj"), "webhook_send_test");
+        yield return JsonOp("suppressions.bulkDelete", HttpMethod.Post, "/api/v1/teams/KjkAJW/suppressions/bulk_delete", c => c.Suppressions.BulkDeleteAsync(Catalog.Json("suppression_bulk_delete_request")), "suppression_bulk_delete", "suppression_bulk_delete_request");
+        yield return JsonOp("shieldSites.list", HttpMethod.Get, "/api/v1/teams/KjkAJW/shield_sites", c => c.ShieldSites.ListAsync(), "shield_site_list");
+        yield return JsonOp("shieldSites.get", HttpMethod.Get, "/api/v1/shield_sites/ShLdSt", c => c.ShieldSites.GetAsync("ShLdSt"), "shield_site");
+        yield return JsonOp("shieldSites.create", HttpMethod.Post, "/api/v1/teams/KjkAJW/shield_sites", c => c.ShieldSites.CreateAsync(Catalog.Json("shield_site_create_request")), "shield_site_created", "shield_site_create_request");
+        yield return JsonOp("shieldSites.update", HttpMethod.Patch, "/api/v1/shield_sites/ShLdSt", c => c.ShieldSites.UpdateAsync("ShLdSt", Catalog.Json("shield_site_update_request")), "shield_site_updated", "shield_site_update_request");
+        yield return JsonOp("shieldSites.rotateSecret", HttpMethod.Post, "/api/v1/shield_sites/ShLdSt/rotate_secret", c => c.ShieldSites.RotateSecretAsync("ShLdSt"), "shield_site_rotated");
+        yield return JsonOp("shieldSites.delete", HttpMethod.Delete, "/api/v1/shield_sites/ShLdSt", c => c.ShieldSites.DeleteAsync("ShLdSt"), "empty");
     }
 
     static Op JsonOp(
@@ -147,5 +227,6 @@ public class OperationsTest
         string Response,
         string? Request,
         bool Binary,
-        Func<Client, Task<byte[]>>? Download);
+        Func<Client, Task<byte[]>>? Download,
+        Func<Client, Task<string>>? Text = null);
 }

@@ -9,6 +9,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -18,6 +19,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -44,6 +46,16 @@ public final class PostShiba {
     public final Templates templates = new Templates();
     public final Suppressions suppressions = new Suppressions();
     public final Firewall firewall = new Firewall();
+    public final IpPools ipPools = new IpPools();
+    public final OutboundMessages outboundMessages = new OutboundMessages();
+    public final OutboundRetention outboundRetention = new OutboundRetention();
+    public final DkimSigning dkimSigning = new DkimSigning();
+    public final Recipients recipients = new Recipients();
+    public final Analytics analytics = new Analytics();
+    public final Status status = new Status();
+    public final PlannedSends plannedSends = new PlannedSends();
+    public final SupportTickets supportTickets = new SupportTickets();
+    public final ShieldSites shieldSites = new ShieldSites();
 
     public PostShiba(String apiKey) {
         this(apiKey, new Options());
@@ -105,6 +117,99 @@ public final class PostShiba {
         }
     }
 
+    public static final class ListBulkOptions {
+        public String reference;
+
+        public ListBulkOptions reference(String reference) {
+            this.reference = reference;
+            return this;
+        }
+    }
+
+    public static final class IpPoolListOptions {
+        public String classification;
+
+        public IpPoolListOptions classification(String classification) {
+            this.classification = classification;
+            return this;
+        }
+    }
+
+    public static final class OutboundMessageListOptions {
+        public String q;
+        public String before;
+        public Integer limit;
+
+        public OutboundMessageListOptions q(String q) {
+            this.q = q;
+            return this;
+        }
+
+        public OutboundMessageListOptions before(String before) {
+            this.before = before;
+            return this;
+        }
+
+        public OutboundMessageListOptions limit(int limit) {
+            this.limit = limit;
+            return this;
+        }
+    }
+
+    public static final class AnalyticsOptions {
+        public String since;
+        public String until;
+        public String dimension;
+        public Integer minProcessed;
+        public Boolean compare;
+        public String compareSince;
+        public String compareUntil;
+
+        public AnalyticsOptions since(String since) {
+            this.since = since;
+            return this;
+        }
+
+        public AnalyticsOptions until(String until) {
+            this.until = until;
+            return this;
+        }
+
+        public AnalyticsOptions dimension(String dimension) {
+            this.dimension = dimension;
+            return this;
+        }
+
+        public AnalyticsOptions minProcessed(int minProcessed) {
+            this.minProcessed = minProcessed;
+            return this;
+        }
+
+        public AnalyticsOptions compare(boolean compare) {
+            this.compare = compare;
+            return this;
+        }
+
+        public AnalyticsOptions compareSince(String compareSince) {
+            this.compareSince = compareSince;
+            return this;
+        }
+
+        public AnalyticsOptions compareUntil(String compareUntil) {
+            this.compareUntil = compareUntil;
+            return this;
+        }
+    }
+
+    public static final class SupportTicketListOptions {
+        public Boolean all;
+
+        public SupportTicketListOptions all(boolean all) {
+            this.all = all;
+            return this;
+        }
+    }
+
     public final class Users {
         public JsonNode me() {
             return request("GET", "/api/v1/users/me", null, null);
@@ -140,6 +245,34 @@ public final class PostShiba {
                 }
             }
             return request("POST", teamsPath("/clusters/" + id(clusterId) + "/sends"), payload, headers);
+        }
+
+        public JsonNode sendBulk(Object body) {
+            return sendBulk(body, null);
+        }
+
+        public JsonNode sendBulk(Object body, SendOptions options) {
+            Map<String, String> headers = null;
+            if (options != null && options.clusterId != null && !options.clusterId.isEmpty()) {
+                headers = Map.of("X-Capsule-Cluster-Id", options.clusterId);
+            }
+            return request("POST", "/api/v1/emails/bulk", body, headers);
+        }
+
+        public JsonNode listBulk() {
+            return listBulk(null);
+        }
+
+        public JsonNode listBulk(ListBulkOptions options) {
+            Map<String, Object> query = new LinkedHashMap<>();
+            if (options != null) {
+                query.put("reference", options.reference);
+            }
+            return request("GET", "/api/v1/emails/bulk" + query(query), null, null);
+        }
+
+        public JsonNode getBulk(String id) {
+            return request("GET", "/api/v1/emails/bulk/" + id(id), null, null);
         }
     }
 
@@ -183,6 +316,14 @@ public final class PostShiba {
         public JsonNode cancelBoost(String id) {
             return request("POST", "/api/v1/clusters/" + id(id) + "/cancel_boost", null, null);
         }
+
+        public JsonNode reactivate(String id) {
+            return request("POST", "/api/v1/clusters/" + id(id) + "/reactivate", null, null);
+        }
+
+        public JsonNode setAutoBoost(String id, Object body) {
+            return request("PATCH", "/api/v1/clusters/" + id(id) + "/auto_boost", body, null);
+        }
     }
 
     public final class Network {
@@ -208,6 +349,56 @@ public final class PostShiba {
 
         public JsonNode release(Object body) {
             return request("POST", teamsPath("/network/release"), body, null);
+        }
+
+        public JsonNode warmup(Object body) {
+            return request("POST", teamsPath("/network/warmup"), body, null);
+        }
+    }
+
+    public final class IpPools {
+        public JsonNode list() {
+            return list(null);
+        }
+
+        public JsonNode list(IpPoolListOptions options) {
+            Map<String, Object> query = new LinkedHashMap<>();
+            if (options != null) {
+                query.put("classification", options.classification);
+            }
+            return request("GET", teamsPath("/ip_pools") + query(query), null, null);
+        }
+
+        public JsonNode get(String id) {
+            return request("GET", "/api/v1/ip_pools/" + id(id), null, null);
+        }
+
+        public JsonNode create(Object body) {
+            return request("POST", teamsPath("/ip_pools"), body, null);
+        }
+
+        public JsonNode update(String id, Object body) {
+            return request("PATCH", "/api/v1/ip_pools/" + id(id), body, null);
+        }
+
+        public JsonNode delete(String id) {
+            return request("DELETE", "/api/v1/ip_pools/" + id(id), null, null);
+        }
+
+        public JsonNode addIp(String id, Object body) {
+            return request("POST", "/api/v1/ip_pools/" + id(id) + "/add_ip", body, null);
+        }
+
+        public JsonNode removeIp(String id, Object body) {
+            return request("POST", "/api/v1/ip_pools/" + id(id) + "/remove_ip", body, null);
+        }
+
+        public JsonNode attach(String id, Object body) {
+            return request("POST", "/api/v1/ip_pools/" + id(id) + "/attach", body, null);
+        }
+
+        public JsonNode detach(String id, Object body) {
+            return request("POST", "/api/v1/ip_pools/" + id(id) + "/detach", body, null);
         }
     }
 
@@ -251,6 +442,24 @@ public final class PostShiba {
         public JsonNode delete(String id) {
             return request("DELETE", "/api/v1/sending_domains/" + id(id), null, null);
         }
+
+        public JsonNode flushQueue(String id) {
+            return request("POST", "/api/v1/sending_domains/" + id(id) + "/flush_queue", null, null);
+        }
+
+        public JsonNode move(String id, Object body) {
+            return request("POST", "/api/v1/sending_domains/" + id(id) + "/move", body, null);
+        }
+
+        public JsonNode canISendThis(String id) {
+            return request("POST", "/api/v1/sending_domains/" + id(id) + "/can_i_send_this", null, null);
+        }
+
+        public JsonNode canISendThisResult(String id, String token) {
+            Map<String, Object> query = new LinkedHashMap<>();
+            query.put("token", required(token, "token"));
+            return request("GET", "/api/v1/sending_domains/" + id(id) + "/can_i_send_this" + query(query), null, null);
+        }
     }
 
     public final class Tenants {
@@ -268,6 +477,18 @@ public final class PostShiba {
 
         public JsonNode delete(String id) {
             return request("DELETE", "/api/v1/tenants/" + id(id), null, null);
+        }
+
+        public JsonNode update(String id, Object body) {
+            return request("PATCH", "/api/v1/tenants/" + id(id), body, null);
+        }
+
+        public JsonNode suspend(String id) {
+            return request("POST", "/api/v1/tenants/" + id(id) + "/suspend", null, null);
+        }
+
+        public JsonNode resume(String id) {
+            return request("POST", "/api/v1/tenants/" + id(id) + "/resume", null, null);
         }
     }
 
@@ -290,6 +511,10 @@ public final class PostShiba {
 
         public JsonNode delete(String id) {
             return request("DELETE", "/api/v1/inboxes/" + id(id), null, null);
+        }
+
+        public JsonNode update(String id, Object body) {
+            return request("PATCH", "/api/v1/inboxes/" + id(id), body, null);
         }
     }
 
@@ -334,6 +559,10 @@ public final class PostShiba {
         public JsonNode delete(String clusterId, String id) {
             return request("DELETE", teamsPath("/clusters/" + id(clusterId) + "/smtp_credentials/" + id(id)), null, null);
         }
+
+        public JsonNode enable(String clusterId, String id) {
+            return request("POST", teamsPath("/clusters/" + id(clusterId) + "/smtp_credentials/" + id(id) + "/enable"), null, null);
+        }
     }
 
     public final class Webhooks {
@@ -355,6 +584,10 @@ public final class PostShiba {
 
         public JsonNode delete(String id) {
             return request("DELETE", "/api/v1/webhook_endpoints/" + id(id), null, null);
+        }
+
+        public JsonNode sendTest(String id) {
+            return request("POST", "/api/v1/webhook_endpoints/" + id(id) + "/send_test", null, null);
         }
 
         public boolean verify(String secret, String timestamp, String rawBody, String signature) {
@@ -419,6 +652,10 @@ public final class PostShiba {
         public JsonNode delete(String id) {
             return request("DELETE", "/api/v1/suppressions/" + id(id), null, null);
         }
+
+        public JsonNode bulkDelete(Object body) {
+            return request("POST", teamsPath("/suppressions/bulk_delete"), body, null);
+        }
     }
 
     public final class Firewall {
@@ -437,6 +674,180 @@ public final class PostShiba {
         public JsonNode deleteEntry(String id) {
             return request("DELETE", "/api/v1/firewall_entries/" + id(id), null, null);
         }
+    }
+
+    public final class OutboundMessages {
+        public JsonNode list() {
+            return list(null);
+        }
+
+        public JsonNode list(OutboundMessageListOptions options) {
+            Map<String, Object> query = new LinkedHashMap<>();
+            if (options != null) {
+                query.put("q", options.q);
+                query.put("before", options.before);
+                query.put("limit", options.limit);
+            }
+            return request("GET", teamsPath("/outbound_messages") + query(query), null, null);
+        }
+
+        public JsonNode get(String id) {
+            return request("GET", "/api/v1/outbound_messages/" + id(id), null, null);
+        }
+
+        public String raw(String id) {
+            byte[] raw = requestRaw("GET", "/api/v1/outbound_messages/" + id(id) + "/raw", null, null);
+            return new String(raw, StandardCharsets.UTF_8);
+        }
+
+        public byte[] downloadAttachment(String id, int index) {
+            return requestRaw("GET", "/api/v1/outbound_messages/" + id(id) + "/attachments/" + index, null, null);
+        }
+    }
+
+    public final class OutboundRetention {
+        public JsonNode get() {
+            return request("GET", teamsPath("/outbound_retention"), null, null);
+        }
+
+        public JsonNode update(Object body) {
+            return request("PATCH", teamsPath("/outbound_retention"), body, null);
+        }
+    }
+
+    public final class DkimSigning {
+        public JsonNode get() {
+            return request("GET", teamsPath("/dkim_signing"), null, null);
+        }
+
+        public JsonNode update(Object body) {
+            return request("PATCH", teamsPath("/dkim_signing"), body, null);
+        }
+    }
+
+    public final class Recipients {
+        public JsonNode get(String email) {
+            Map<String, Object> query = new LinkedHashMap<>();
+            query.put("email", required(email, "email"));
+            return request("GET", teamsPath("/recipients") + query(query), null, null);
+        }
+    }
+
+    public final class Analytics {
+        public JsonNode get() {
+            return get(null);
+        }
+
+        public JsonNode get(AnalyticsOptions options) {
+            Map<String, Object> query = new LinkedHashMap<>();
+            if (options != null) {
+                query.put("since", options.since);
+                query.put("until", options.until);
+                query.put("dimension", options.dimension);
+                query.put("min_processed", options.minProcessed);
+                query.put("compare", options.compare);
+                query.put("compare_since", options.compareSince);
+                query.put("compare_until", options.compareUntil);
+            }
+            return request("GET", teamsPath("/analytics") + query(query), null, null);
+        }
+    }
+
+    public final class Status {
+        public JsonNode get() {
+            return request("GET", teamsPath("/status"), null, null);
+        }
+    }
+
+    public final class PlannedSends {
+        public JsonNode list() {
+            return request("GET", teamsPath("/planned_sends"), null, null);
+        }
+
+        public JsonNode get(String id) {
+            return request("GET", "/api/v1/planned_sends/" + id(id), null, null);
+        }
+
+        public JsonNode create(Object body) {
+            return request("POST", teamsPath("/planned_sends"), body, null);
+        }
+
+        public JsonNode cancel(String id) {
+            return request("DELETE", "/api/v1/planned_sends/" + id(id), null, null);
+        }
+    }
+
+    public final class SupportTickets {
+        public JsonNode list() {
+            return list(null);
+        }
+
+        public JsonNode list(SupportTicketListOptions options) {
+            Map<String, Object> query = new LinkedHashMap<>();
+            if (options != null) {
+                query.put("all", options.all);
+            }
+            return request("GET", teamsPath("/support_tickets") + query(query), null, null);
+        }
+
+        public JsonNode get(String id) {
+            return request("GET", "/api/v1/support_tickets/" + id(id), null, null);
+        }
+
+        public JsonNode create(Object body) {
+            return request("POST", teamsPath("/support_tickets"), body, null);
+        }
+
+        public JsonNode reply(String id, Object body) {
+            return request("POST", "/api/v1/support_tickets/" + id(id) + "/reply", body, null);
+        }
+    }
+
+    public final class ShieldSites {
+        public JsonNode list() {
+            return request("GET", teamsPath("/shield_sites"), null, null);
+        }
+
+        public JsonNode get(String id) {
+            return request("GET", "/api/v1/shield_sites/" + id(id), null, null);
+        }
+
+        public JsonNode create(Object body) {
+            return request("POST", teamsPath("/shield_sites"), body, null);
+        }
+
+        public JsonNode update(String id, Object body) {
+            return request("PATCH", "/api/v1/shield_sites/" + id(id), body, null);
+        }
+
+        public JsonNode rotateSecret(String id) {
+            return request("POST", "/api/v1/shield_sites/" + id(id) + "/rotate_secret", null, null);
+        }
+
+        public JsonNode delete(String id) {
+            return request("DELETE", "/api/v1/shield_sites/" + id(id), null, null);
+        }
+    }
+
+    private static String query(Map<String, Object> params) {
+        StringBuilder out = new StringBuilder();
+        for (Map.Entry<String, Object> entry : params.entrySet()) {
+            if (entry.getValue() == null) {
+                continue;
+            }
+            out.append(out.length() == 0 ? '?' : '&')
+                    .append(URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8))
+                    .append('=')
+                    .append(URLEncoder.encode(String.valueOf(entry.getValue()), StandardCharsets.UTF_8));
+        }
+        return out.toString();
+    }
+
+    private static String required(String value, String name) {
+        if (value == null || value.isEmpty()) {
+            throw new IllegalArgumentException(name + " is required");
+        }
+        return value;
     }
 
     private String teamsPath(String suffix) {

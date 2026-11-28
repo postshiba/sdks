@@ -10,7 +10,7 @@ JSON only. No `provision!`.
 Constructor: `PostShiba(apiKey, { baseUrl?, teamId? })`.
 `teamId` is required for every team-scoped path. `GET /users/me` does not return a team id. Raise if it is missing. Do not guess.
 
-Public Capsule resource ids are strings (letters-only Hashids). Interpolate them into paths as-is. URL-encode only when a character needs it. Do not coerce an id to an integer. `emails.send` / `send_email` sets `X-Capsule-Cluster-Id` to the obfuscated cluster id string. Keep the existing option names (`clusterId`, `cluster_id`). Typed packages take `string` for team, cluster, tenant, domain, inbox, credential, webhook, message, suppression, template, and sending IP ids. Do not advertise sending raw integers.
+Public Capsule resource ids are strings (letters-only Hashids). Interpolate them into paths as-is. URL-encode only when a character needs it. Do not coerce an id to an integer. `emails.send` / `send_email` sets `X-Capsule-Cluster-Id` to the obfuscated cluster id string. Keep the existing option names (`clusterId`, `cluster_id`). Typed packages take `string` for team, cluster, tenant, domain, inbox, credential, webhook, message, suppression, template, sending IP, IP pool, outbound message, planned send, support ticket, ShieldShiba site, and bulk send ids. Do not advertise sending raw integers.
 
 Ids used in fixtures and tests:
 
@@ -28,6 +28,12 @@ Ids used in fixtures and tests:
 - webhook `CdFgHj`
 - email template `TpLmQr`
 - sending IP `IpQwEr`
+- IP pool `PoOlIp`
+- outbound message `OuTbMs`
+- planned send `PlAnSd`
+- support ticket `SuPtKt`
+- ShieldShiba site `ShLdSt`
+- bulk send `bLkSnD`
 
 ## Errors
 
@@ -115,8 +121,62 @@ Load request and response bodies from `fixtures/catalog/<file>.json`. Do not inv
 | `firewall.update` | | PATCH | `/api/v1/teams/:teamId/firewall` | `firewall_update_request` | `firewall` |
 | `firewall.addEntry` | | POST | `/api/v1/teams/:teamId/firewall_entries` | `firewall_entry_create_request` | `firewall_entry` |
 | `firewall.deleteEntry` | | DELETE | `/api/v1/firewall_entries/:id` | | empty object |
+| `emails.sendBulk` | Sends `X-Capsule-Cluster-Id` when the caller passes `clusterId`, as `emails.send` does | POST | `/api/v1/emails/bulk` | `bulk_send_request` | `bulk_send_accepted` |
+| `emails.listBulk` | query `reference` | GET | `/api/v1/emails/bulk` |  | `bulk_send_list` |
+| `emails.getBulk` |  | GET | `/api/v1/emails/bulk/:id` |  | `bulk_send` |
+| `clusters.reactivate` |  | POST | `/api/v1/clusters/:id/reactivate` |  | `cluster_reactivated` |
+| `clusters.setAutoBoost` |  | PATCH | `/api/v1/clusters/:id/auto_boost` | `cluster_auto_boost_request` | `cluster_auto_boost` |
+| `network.warmup` |  | POST | `/api/v1/teams/:teamId/network/warmup` | `network_warmup_request` | `network_warmup` |
+| `ipPools.list` | query `classification` | GET | `/api/v1/teams/:teamId/ip_pools` |  | `ip_pool_list` |
+| `ipPools.get` |  | GET | `/api/v1/ip_pools/:id` |  | `ip_pool` |
+| `ipPools.create` |  | POST | `/api/v1/teams/:teamId/ip_pools` | `ip_pool_create_request` | `ip_pool_created` |
+| `ipPools.update` |  | PATCH | `/api/v1/ip_pools/:id` | `ip_pool_update_request` | `ip_pool_updated` |
+| `ipPools.delete` |  | DELETE | `/api/v1/ip_pools/:id` |  | `ip_pool_deleted` |
+| `ipPools.addIp` |  | POST | `/api/v1/ip_pools/:id/add_ip` | `ip_pool_add_ip_request` | `ip_pool_ip_added` |
+| `ipPools.removeIp` |  | POST | `/api/v1/ip_pools/:id/remove_ip` | `ip_pool_remove_ip_request` | `ip_pool_ip_removed` |
+| `ipPools.attach` |  | POST | `/api/v1/ip_pools/:id/attach` | `ip_pool_attach_request` | `ip_pool_attached` |
+| `ipPools.detach` |  | POST | `/api/v1/ip_pools/:id/detach` | `ip_pool_attach_request` | `ip_pool_detached` |
+| `sendingDomains.flushQueue` |  | POST | `/api/v1/sending_domains/:id/flush_queue` |  | `sending_domain_flushed` |
+| `sendingDomains.move` |  | POST | `/api/v1/sending_domains/:id/move` | `sending_domain_move_request` | `sending_domain_moved` |
+| `sendingDomains.canISendThis` |  | POST | `/api/v1/sending_domains/:id/can_i_send_this` |  | `can_i_send_this_started` |
+| `sendingDomains.canISendThisResult` | query `token`; `token` is required | GET | `/api/v1/sending_domains/:id/can_i_send_this` |  | `can_i_send_this_ready` |
+| `tenants.update` |  | PATCH | `/api/v1/tenants/:id` | `tenant_update_request` | `tenant_updated` |
+| `tenants.suspend` |  | POST | `/api/v1/tenants/:id/suspend` |  | `tenant_suspended` |
+| `tenants.resume` |  | POST | `/api/v1/tenants/:id/resume` |  | `tenant_resumed` |
+| `inboxes.update` |  | PATCH | `/api/v1/inboxes/:id` | `inbox_update_request` | `inbox_updated` |
+| `outboundMessages.list` | query `q`, `before`, `limit` | GET | `/api/v1/teams/:teamId/outbound_messages` |  | `outbound_message_list` |
+| `outboundMessages.get` |  | GET | `/api/v1/outbound_messages/:id` |  | `outbound_message` |
+| `outboundMessages.raw` |  | GET | `/api/v1/outbound_messages/:id/raw` |  | `message/rfc822` text. Return the body as a string |
+| `outboundMessages.downloadAttachment` |  | GET | `/api/v1/outbound_messages/:id/attachments/:index` |  | binary. Index is 1-based. Example index is `1`. Tests may assert the path only |
+| `outboundRetention.get` |  | GET | `/api/v1/teams/:teamId/outbound_retention` |  | `outbound_retention` |
+| `outboundRetention.update` |  | PATCH | `/api/v1/teams/:teamId/outbound_retention` | `outbound_retention_update_request` | `outbound_retention_updated` |
+| `dkimSigning.get` |  | GET | `/api/v1/teams/:teamId/dkim_signing` |  | `dkim_signing` |
+| `dkimSigning.update` |  | PATCH | `/api/v1/teams/:teamId/dkim_signing` | `dkim_signing_update_request` | `dkim_signing_updated` |
+| `recipients.get` | query `email`; `email` is required | GET | `/api/v1/teams/:teamId/recipients` |  | `recipient` |
+| `analytics.get` | query `since`, `until`, `dimension`, `min_processed`, `compare`, `compare_since`, `compare_until` | GET | `/api/v1/teams/:teamId/analytics` |  | `analytics` |
+| `status.get` |  | GET | `/api/v1/teams/:teamId/status` |  | `status` |
+| `plannedSends.list` |  | GET | `/api/v1/teams/:teamId/planned_sends` |  | `planned_send_list` |
+| `plannedSends.get` |  | GET | `/api/v1/planned_sends/:id` |  | `planned_send` |
+| `plannedSends.create` |  | POST | `/api/v1/teams/:teamId/planned_sends` | `planned_send_create_request` | `planned_send_created` |
+| `plannedSends.cancel` |  | DELETE | `/api/v1/planned_sends/:id` |  | `planned_send_cancelled` |
+| `supportTickets.list` | query `all` | GET | `/api/v1/teams/:teamId/support_tickets` |  | `support_ticket_list` |
+| `supportTickets.get` |  | GET | `/api/v1/support_tickets/:id` |  | `support_ticket` |
+| `supportTickets.create` |  | POST | `/api/v1/teams/:teamId/support_tickets` | `support_ticket_create_request` | `support_ticket_created` |
+| `supportTickets.reply` |  | POST | `/api/v1/support_tickets/:id/reply` | `support_ticket_reply_request` | `support_ticket_replied` |
+| `smtpCredentials.enable` |  | POST | `/api/v1/teams/:teamId/clusters/:clusterId/smtp_credentials/:id/enable` |  | `smtp_credential_enabled` |
+| `webhooks.sendTest` |  | POST | `/api/v1/webhook_endpoints/:id/send_test` |  | `webhook_send_test` |
+| `suppressions.bulkDelete` |  | POST | `/api/v1/teams/:teamId/suppressions/bulk_delete` | `suppression_bulk_delete_request` | `suppression_bulk_delete` |
+| `shieldSites.list` |  | GET | `/api/v1/teams/:teamId/shield_sites` |  | `shield_site_list` |
+| `shieldSites.get` |  | GET | `/api/v1/shield_sites/:id` |  | `shield_site` |
+| `shieldSites.create` |  | POST | `/api/v1/teams/:teamId/shield_sites` | `shield_site_create_request` | `shield_site_created` |
+| `shieldSites.update` |  | PATCH | `/api/v1/shield_sites/:id` | `shield_site_update_request` | `shield_site_updated` |
+| `shieldSites.rotateSecret` |  | POST | `/api/v1/shield_sites/:id/rotate_secret` |  | `shield_site_rotated` |
+| `shieldSites.delete` |  | DELETE | `/api/v1/shield_sites/:id` |  | empty object |
 
 `emails.sendOnCluster` also sends header `Idempotency-Key` when the caller passes one.
+`emails.sendBulk` takes no `Idempotency-Key`. Callers set `reference` and check `emails.listBulk` before retrying a request that timed out.
+Query parameters in the second column are optional unless marked required. Send only the ones the caller sets. Booleans go as `true` or `false`.
+A response fixture whose name ends in `_list` is the whole JSON array.
 `emails.send` sends request header `X-Capsule-Cluster-Id` when the caller passes a cluster id. The path stays `POST /api/v1/emails`. Omit the option and the server picks a cluster. This is not `sendOnCluster` (that stays `POST /teams/:teamId/clusters/:clusterId/sends`).
 Sandbox send adds `"sandbox": true` on the JSON body. Response is `email_sandbox_response` (`queued` false).
 
@@ -124,7 +184,7 @@ Sandbox send adds `"sandbox": true` on the JSON body. Response is `email_sandbox
 
 Inbox create sends `host` and `forward_to` from `inbox_create_request`. Show omits `forward_to` when it is null.
 
-`can_i_send_this` and tenant suspend/resume exist on the server. Leave them out. Stay on the table above.
+The table covers every operation in the PostShiba API catalog. `script/contract-check` compares it with the public OpenAPI document and fails CI when an API operation has no row, a row has no API operation, or a row names a fixture that does not exist. Add the row and fixtures before implementing a new operation in any package.
 
 ## Tests
 
@@ -198,7 +258,7 @@ Idiomatic names:
 - PyPI `postshiba`
 - Composer `postshiba/postshiba`
 - gem `postshiba`
-- Go module `github.com/postshiba/sdks/packages/go`
+- Go module `github.com/postshiba/postshiba-go` (the mirror of `packages/go`)
 - Maven `com.postshiba:postshiba`
 - crate `postshiba`
 - NuGet `PostShiba`

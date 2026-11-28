@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Fail when CONTRACT.md and the PostShiba API disagree.
+
+Compares the operations table in CONTRACT.md with the public OpenAPI
+description. Every API operation needs a contract row, or an entry in
+EXCLUDED with the reason it is not in the SDKs. Every contract row needs an
+API operation. Also checks that each fixture a row names exists.
+
+Usage:
+  script/contract-check                     # https://app.postshiba.com/openapi.json
+  script/contract-check path/to/openapi.json
+  script/contract-check https://staging.example/openapi.json
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_SPEC = "https://app.postshiba.com/openapi.json"
+METHODS = ("get", "post", "put", "patch", "delete")
+
+# Operations the SDKs leave out on purpose. Bullet Train's account plumbing is
+# in the OpenAPI document but not in the PostShiba API catalog.
+EXCLUDED = {
+    "GET /teams": "Bullet Train account endpoint",
+    "GET /teams/:x": "Bullet Train account endpoint",
+    "PUT /teams/:x": "Bullet Train account endpoint",
+    "GET /users": "Bullet Train account endpoint",
+    "GET /users/:x": "Bullet Train account endpoint",
+    "PUT /users/:x": "Bullet Train account endpoint",
+    "GET /teams/:x/memberships": "Bullet Train account endpoint",
+    "POST /teams/:x/memberships": "Bullet Train account endpoint",
+    "GET /memberships/:x": "Bullet Train account endpoint",
+    "PUT /memberships/:x": "Bullet Train account endpoint",
+    "DELETE /memberships/:x": "Bullet Train account endpoint",
+    "GET /teams/:x/invitations": "Bullet Train account endpoint",
+    "POST /teams/:x/invitations": "Bullet Train account endpoint",
+    "GET /invitations/:x": "Bullet Train account endpoint",
+    "DELETE /invitations/:x": "Bullet Train account endpoint",
+    "POST /invitations/:x/resend": "Bullet Train account endpoint",
+    "GET /teams/:x/webhooks/outgoing/endpoints": "Bullet Train outgoing webhooks. PostShiba webhooks are webhook_endpoints",
+    "POST /teams/:x/webhooks/outgoing/endpoints": "Bullet Train outgoing webhooks. PostShiba webhooks are webhook_endpoints",
+    "GET /webhooks/outgoing/endpoints/:x": "Bullet Train outgoing webhooks. PostShiba webhooks are webhook_endpoints",
+    "PUT /webhooks/outgoing/endpoints/:x": "Bullet Train outgoing webhooks. PostShiba webhooks are webhook_endpoints",
+    "DELETE /webhooks/outgoing/endpoints/:x": "Bullet Train outgoing webhooks. PostShiba webhooks are webhook_endpoints",
+    "GET /teams/:x/webhooks/outgoing/events": "Bullet Train outgoing webhooks. PostShiba webhooks are webhook_endpoints",
+    "GET /webhooks/outgoing/events/:x": "Bullet Train outgoing webhooks. PostShiba webhooks are webhook_endpoints",
+    "DELETE /webhooks/outgoing/events/:x": "Bullet Train outgoing webhooks. PostShiba webhooks are webhook_endpoints",
+}
+
+ROW = re.compile(
+    r"^\|\s*`(?P<name>[^`]+)`\s*\|[^|]*\|\s*(?P<method>GET|POST|PUT|PATCH|DELETE)\s*\|\s*`(?P<path>[^`]+)`\s*\|"
+    r"(?P<request>[^|]*)\|(?P<response>[^|]*)\|\s*$"
+)
+
+
+def normalize(method: str, path: str) -> str:
+    path = path.removeprefix("/api/v1")
+    path = re.sub(r"\{[^}]+\}|:[A-Za-z_]+", ":x", path)
+    return f"{method.upper()} {path}"
+
+
+def load_spec(source: str) -> dict:
+    if re.match(r"https?://", source):
+        request = urllib.request.Request(source, headers={"Accept": "application/json", "User-Agent": "postshiba-sdks-contract-check"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.load(response)
+    return json.loads(Path(source).read_text())
+
+
+def contract_rows() -> list[dict]:
+    rows = []
+    for line in (ROOT / "CONTRACT.md").read_text().splitlines():
+        match = ROW.match(line)
+        if match:
+            rows.append(match.groupdict())
+    return rows
+
+
+def fixture_names(cell: str) -> list[str]:
+    """The fixture a cell names is its leading backticked token, as in
+    `email_send_request` plus `sandbox` or `[cluster]`. Prose cells such as
+    "binary. ... Example index is `1`" name none."""
+    match = re.match(r"\s*`\[?([a-z0-9_]+)\]?`", cell)
+    return [match.group(1)] if match else []
+
+
+def main() -> int:
+    source = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_SPEC
+    spec = load_spec(source)
+    api = {
+        normalize(method, path)
+        for path, item in spec.get("paths", {}).items()
+        for method in item
+        if method in METHODS
+    }
+    rows = contract_rows()
+    contract: dict[str, str] = {}
+    problems: list[str] = []
+
+    for row in rows:
+        key = normalize(row["method"], row["path"])
+        if key in contract:
+            problems.append(f"duplicate contract row for {key}: {contract[key]} and {row['name']}")
+        contract[key] = row["name"]
+        for cell in ("request", "response"):
+            for name in fixture_names(row[cell]):
+                if not (ROOT / "fixtures" / "catalog" / f"{name}.json").exists():
+                    problems.append(f"{row['name']}: fixture {name}.json does not exist")
+
+    for key in sorted(api - contract.keys() - EXCLUDED.keys()):
+        problems.append(f"API operation has no contract row: {key}")
+    for key in sorted(contract.keys() - api):
+        problems.append(f"contract row has no API operation: {contract[key]} ({key})")
+    for key in sorted(EXCLUDED.keys() & contract.keys()):
+        problems.append(f"excluded operation also has a contract row: {key}")
+
+    if problems:
+        print("\n".join(problems))
+        print(f"\ncontract-check failed against {source}: {len(problems)} problem(s)")
+        return 1
+    print(f"contract-check passed: {len(contract)} contract operations, {len(EXCLUDED)} excluded, against {source}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

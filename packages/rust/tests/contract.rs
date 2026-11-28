@@ -1,4 +1,4 @@
-use postshiba::{webhooks, Client, Error};
+use postshiba::{webhooks, AnalyticsQuery, Client, Error, OutboundMessageListQuery};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -19,6 +19,12 @@ const SUPPRESSION: &str = "YtReWq";
 const FIREWALL_ENTRY: &str = "BnMkLo";
 const WEBHOOK: &str = "CdFgHj";
 const TEMPLATE: &str = "TpLmQr";
+const IP_POOL: &str = "PoOlIp";
+const OUTBOUND_MESSAGE: &str = "OuTbMs";
+const PLANNED_SEND: &str = "PlAnSd";
+const SUPPORT_TICKET: &str = "SuPtKt";
+const SHIELD_SITE: &str = "ShLdSt";
+const BULK_SEND: &str = "bLkSnD";
 
 struct Recorded {
     method: String,
@@ -247,12 +253,7 @@ fn every_catalog_method() {
     let template_update = fixture("template_update_request");
     let suppression_import = fixture("suppression_import_request");
 
-    let cases: &[(
-        &str,
-        &str,
-        Value,
-        Box<dyn Fn(&Client) -> Result<Value, Error>>,
-    )] = &[
+    let cases: &[(&str, &str, Value, Call)] = &[
         (
             "GET",
             "/api/v1/users/me",
@@ -817,7 +818,9 @@ fn webhook_secret_omitted_on_list_and_update_present_on_get_and_create() {
     assert_eq!(created["secret"], "hex-secret");
 
     let update = fixture("webhook_update_request");
-    let (updated, _) = ok(&fixture("webhook"), |c| c.webhooks().update(WEBHOOK, &update));
+    let (updated, _) = ok(&fixture("webhook"), |c| {
+        c.webhooks().update(WEBHOOK, &update)
+    });
     assert_eq!(updated, fixture("webhook"));
     assert!(updated.get("secret").is_none());
 }
@@ -829,4 +832,511 @@ fn missing_team_id_raises() {
     assert_eq!(err.error.as_deref(), Some("missing_team_id"));
     assert_eq!(err.field.as_deref(), Some("team_id"));
     assert!(!err.message.is_empty());
+}
+
+type Call = Box<dyn Fn(&Client) -> Result<Value, Error>>;
+
+struct Case {
+    method: &'static str,
+    path: &'static str,
+    request: Option<Value>,
+    response: Value,
+    call: Call,
+}
+
+fn case(
+    method: &'static str,
+    path: &'static str,
+    request: Option<&str>,
+    response: Value,
+    call: impl Fn(&Client, Option<&Value>) -> Result<Value, Error> + 'static,
+) -> Case {
+    let request = request.map(fixture);
+    let body = request.clone();
+    Case {
+        method,
+        path,
+        request,
+        response,
+        call: Box::new(move |c| call(c, body.as_ref())),
+    }
+}
+
+#[test]
+fn every_full_catalog_method() {
+    let cases = vec![
+        case(
+            "POST",
+            "/api/v1/emails/bulk",
+            Some("bulk_send_request"),
+            fixture("bulk_send_accepted"),
+            |c, b| c.emails().send_bulk(b.unwrap()),
+        ),
+        case(
+            "GET",
+            "/api/v1/emails/bulk?reference=invites-2026-11-28",
+            None,
+            fixture("bulk_send_list"),
+            |c, _| c.emails().list_bulk(Some("invites-2026-11-28")),
+        ),
+        case(
+            "GET",
+            "/api/v1/emails/bulk",
+            None,
+            fixture("bulk_send_list"),
+            |c, _| c.emails().list_bulk(None),
+        ),
+        case(
+            "GET",
+            "/api/v1/emails/bulk/bLkSnD",
+            None,
+            fixture("bulk_send"),
+            |c, _| c.emails().get_bulk(BULK_SEND),
+        ),
+        case(
+            "POST",
+            "/api/v1/clusters/NmQpXr/reactivate",
+            None,
+            fixture("cluster_reactivated"),
+            |c, _| c.clusters().reactivate(CLUSTER),
+        ),
+        case(
+            "PATCH",
+            "/api/v1/clusters/NmQpXr/auto_boost",
+            Some("cluster_auto_boost_request"),
+            fixture("cluster_auto_boost"),
+            |c, b| c.clusters().set_auto_boost(CLUSTER, b.unwrap()),
+        ),
+        case(
+            "POST",
+            "/api/v1/teams/KjkAJW/network/warmup",
+            Some("network_warmup_request"),
+            fixture("network_warmup"),
+            |c, b| c.network().warmup(b.unwrap()),
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/ip_pools?classification=bulk",
+            None,
+            fixture("ip_pool_list"),
+            |c, _| c.ip_pools().list(Some("bulk")),
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/ip_pools",
+            None,
+            fixture("ip_pool_list"),
+            |c, _| c.ip_pools().list(None),
+        ),
+        case(
+            "GET",
+            "/api/v1/ip_pools/PoOlIp",
+            None,
+            fixture("ip_pool"),
+            |c, _| c.ip_pools().get(IP_POOL),
+        ),
+        case(
+            "POST",
+            "/api/v1/teams/KjkAJW/ip_pools",
+            Some("ip_pool_create_request"),
+            fixture("ip_pool_created"),
+            |c, b| c.ip_pools().create(b.unwrap()),
+        ),
+        case(
+            "PATCH",
+            "/api/v1/ip_pools/PoOlIp",
+            Some("ip_pool_update_request"),
+            fixture("ip_pool_updated"),
+            |c, b| c.ip_pools().update(IP_POOL, b.unwrap()),
+        ),
+        case(
+            "DELETE",
+            "/api/v1/ip_pools/PoOlIp",
+            None,
+            fixture("ip_pool_deleted"),
+            |c, _| c.ip_pools().delete(IP_POOL),
+        ),
+        case(
+            "POST",
+            "/api/v1/ip_pools/PoOlIp/add_ip",
+            Some("ip_pool_add_ip_request"),
+            fixture("ip_pool_ip_added"),
+            |c, b| c.ip_pools().add_ip(IP_POOL, b.unwrap()),
+        ),
+        case(
+            "POST",
+            "/api/v1/ip_pools/PoOlIp/remove_ip",
+            Some("ip_pool_remove_ip_request"),
+            fixture("ip_pool_ip_removed"),
+            |c, b| c.ip_pools().remove_ip(IP_POOL, b.unwrap()),
+        ),
+        case(
+            "POST",
+            "/api/v1/ip_pools/PoOlIp/attach",
+            Some("ip_pool_attach_request"),
+            fixture("ip_pool_attached"),
+            |c, b| c.ip_pools().attach(IP_POOL, b.unwrap()),
+        ),
+        case(
+            "POST",
+            "/api/v1/ip_pools/PoOlIp/detach",
+            Some("ip_pool_attach_request"),
+            fixture("ip_pool_detached"),
+            |c, b| c.ip_pools().detach(IP_POOL, b.unwrap()),
+        ),
+        case(
+            "POST",
+            "/api/v1/sending_domains/HsVtYk/flush_queue",
+            None,
+            fixture("sending_domain_flushed"),
+            |c, _| c.sending_domains().flush_queue(SENDING_DOMAIN),
+        ),
+        case(
+            "POST",
+            "/api/v1/sending_domains/HsVtYk/move",
+            Some("sending_domain_move_request"),
+            fixture("sending_domain_moved"),
+            |c, b| c.sending_domains().move_to(SENDING_DOMAIN, b.unwrap()),
+        ),
+        case(
+            "POST",
+            "/api/v1/sending_domains/HsVtYk/can_i_send_this",
+            None,
+            fixture("can_i_send_this_started"),
+            |c, _| c.sending_domains().can_i_send_this(SENDING_DOMAIN),
+        ),
+        case(
+            "GET",
+            "/api/v1/sending_domains/HsVtYk/can_i_send_this?token=tok_cist",
+            None,
+            fixture("can_i_send_this_ready"),
+            |c, _| {
+                c.sending_domains()
+                    .can_i_send_this_result(SENDING_DOMAIN, "tok_cist")
+            },
+        ),
+        case(
+            "PATCH",
+            "/api/v1/tenants/WbLcFd",
+            Some("tenant_update_request"),
+            fixture("tenant_updated"),
+            |c, b| c.tenants().update(TENANT, b.unwrap()),
+        ),
+        case(
+            "POST",
+            "/api/v1/tenants/WbLcFd/suspend",
+            None,
+            fixture("tenant_suspended"),
+            |c, _| c.tenants().suspend(TENANT),
+        ),
+        case(
+            "POST",
+            "/api/v1/tenants/WbLcFd/resume",
+            None,
+            fixture("tenant_resumed"),
+            |c, _| c.tenants().resume(TENANT),
+        ),
+        case(
+            "PATCH",
+            "/api/v1/inboxes/PqRzMn",
+            Some("inbox_update_request"),
+            fixture("inbox_updated"),
+            |c, b| c.inboxes().update(INBOX, b.unwrap()),
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/outbound_messages?q=receipt&before=OuTbMs&limit=50",
+            None,
+            fixture("outbound_message_list"),
+            |c, _| {
+                c.outbound_messages().list(&OutboundMessageListQuery {
+                    q: Some("receipt".into()),
+                    before: Some(OUTBOUND_MESSAGE.into()),
+                    limit: Some(50),
+                })
+            },
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/outbound_messages",
+            None,
+            fixture("outbound_message_list"),
+            |c, _| c.outbound_messages().list(&Default::default()),
+        ),
+        case(
+            "GET",
+            "/api/v1/outbound_messages/OuTbMs",
+            None,
+            fixture("outbound_message"),
+            |c, _| c.outbound_messages().get(OUTBOUND_MESSAGE),
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/outbound_retention",
+            None,
+            fixture("outbound_retention"),
+            |c, _| c.outbound_retention().get(),
+        ),
+        case(
+            "PATCH",
+            "/api/v1/teams/KjkAJW/outbound_retention",
+            Some("outbound_retention_update_request"),
+            fixture("outbound_retention_updated"),
+            |c, b| c.outbound_retention().update(b.unwrap()),
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/dkim_signing",
+            None,
+            fixture("dkim_signing"),
+            |c, _| c.dkim_signing().get(),
+        ),
+        case(
+            "PATCH",
+            "/api/v1/teams/KjkAJW/dkim_signing",
+            Some("dkim_signing_update_request"),
+            fixture("dkim_signing_updated"),
+            |c, b| c.dkim_signing().update(b.unwrap()),
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/recipients?email=dest%40example.com",
+            None,
+            fixture("recipient"),
+            |c, _| c.recipients().get("dest@example.com"),
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/analytics?since=2026-09-15T12%3A00%3A00Z&until=2026-09-16T12%3A00%3A00Z&dimension=mx_provider&min_processed=10&compare=true&compare_since=2026-09-14T12%3A00%3A00Z&compare_until=2026-09-15T12%3A00%3A00Z",
+            None,
+            fixture("analytics"),
+            |c, _| {
+                c.analytics().get(&AnalyticsQuery {
+                    since: Some("2026-09-15T12:00:00Z".into()),
+                    until: Some("2026-09-16T12:00:00Z".into()),
+                    dimension: Some("mx_provider".into()),
+                    min_processed: Some(10),
+                    compare: Some(true),
+                    compare_since: Some("2026-09-14T12:00:00Z".into()),
+                    compare_until: Some("2026-09-15T12:00:00Z".into()),
+                })
+            },
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/analytics?dimension=mx_provider&compare=false",
+            None,
+            fixture("analytics"),
+            |c, _| {
+                c.analytics().get(&AnalyticsQuery {
+                    dimension: Some("mx_provider".into()),
+                    compare: Some(false),
+                    ..Default::default()
+                })
+            },
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/status",
+            None,
+            fixture("status"),
+            |c, _| c.status().get(),
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/planned_sends",
+            None,
+            fixture("planned_send_list"),
+            |c, _| c.planned_sends().list(),
+        ),
+        case(
+            "GET",
+            "/api/v1/planned_sends/PlAnSd",
+            None,
+            fixture("planned_send"),
+            |c, _| c.planned_sends().get(PLANNED_SEND),
+        ),
+        case(
+            "POST",
+            "/api/v1/teams/KjkAJW/planned_sends",
+            Some("planned_send_create_request"),
+            fixture("planned_send_created"),
+            |c, b| c.planned_sends().create(b.unwrap()),
+        ),
+        case(
+            "DELETE",
+            "/api/v1/planned_sends/PlAnSd",
+            None,
+            fixture("planned_send_cancelled"),
+            |c, _| c.planned_sends().cancel(PLANNED_SEND),
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/support_tickets?all=true",
+            None,
+            fixture("support_ticket_list"),
+            |c, _| c.support_tickets().list(Some(true)),
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/support_tickets",
+            None,
+            fixture("support_ticket_list"),
+            |c, _| c.support_tickets().list(None),
+        ),
+        case(
+            "GET",
+            "/api/v1/support_tickets/SuPtKt",
+            None,
+            fixture("support_ticket"),
+            |c, _| c.support_tickets().get(SUPPORT_TICKET),
+        ),
+        case(
+            "POST",
+            "/api/v1/teams/KjkAJW/support_tickets",
+            Some("support_ticket_create_request"),
+            fixture("support_ticket_created"),
+            |c, b| c.support_tickets().create(b.unwrap()),
+        ),
+        case(
+            "POST",
+            "/api/v1/support_tickets/SuPtKt/reply",
+            Some("support_ticket_reply_request"),
+            fixture("support_ticket_replied"),
+            |c, b| c.support_tickets().reply(SUPPORT_TICKET, b.unwrap()),
+        ),
+        case(
+            "POST",
+            "/api/v1/teams/KjkAJW/clusters/NmQpXr/smtp_credentials/RvWsXq/enable",
+            None,
+            fixture("smtp_credential_enabled"),
+            |c, _| c.smtp_credentials().enable(CLUSTER, SMTP_CREDENTIAL),
+        ),
+        case(
+            "POST",
+            "/api/v1/webhook_endpoints/CdFgHj/send_test",
+            None,
+            fixture("webhook_send_test"),
+            |c, _| c.webhooks().send_test(WEBHOOK),
+        ),
+        case(
+            "POST",
+            "/api/v1/teams/KjkAJW/suppressions/bulk_delete",
+            Some("suppression_bulk_delete_request"),
+            fixture("suppression_bulk_delete"),
+            |c, b| c.suppressions().bulk_delete(b.unwrap()),
+        ),
+        case(
+            "GET",
+            "/api/v1/teams/KjkAJW/shield_sites",
+            None,
+            fixture("shield_site_list"),
+            |c, _| c.shield_sites().list(),
+        ),
+        case(
+            "GET",
+            "/api/v1/shield_sites/ShLdSt",
+            None,
+            fixture("shield_site"),
+            |c, _| c.shield_sites().get(SHIELD_SITE),
+        ),
+        case(
+            "POST",
+            "/api/v1/teams/KjkAJW/shield_sites",
+            Some("shield_site_create_request"),
+            fixture("shield_site_created"),
+            |c, b| c.shield_sites().create(b.unwrap()),
+        ),
+        case(
+            "PATCH",
+            "/api/v1/shield_sites/ShLdSt",
+            Some("shield_site_update_request"),
+            fixture("shield_site_updated"),
+            |c, b| c.shield_sites().update(SHIELD_SITE, b.unwrap()),
+        ),
+        case(
+            "POST",
+            "/api/v1/shield_sites/ShLdSt/rotate_secret",
+            None,
+            fixture("shield_site_rotated"),
+            |c, _| c.shield_sites().rotate_secret(SHIELD_SITE),
+        ),
+        case(
+            "DELETE",
+            "/api/v1/shield_sites/ShLdSt",
+            None,
+            fixture("empty"),
+            |c, _| c.shield_sites().delete(SHIELD_SITE),
+        ),
+    ];
+
+    for Case {
+        method,
+        path,
+        request,
+        response,
+        call,
+    } in &cases
+    {
+        let (got, recorded) = ok(response, |c| call(c));
+        assert_eq!(&got, response, "{method} {path} body");
+        assert_eq!(recorded.method, *method, "{method} {path} method");
+        assert_eq!(recorded.path, *path, "{method} {path} path");
+        assert_eq!(
+            recorded.header("authorization"),
+            Some("Bearer test-key"),
+            "{method} {path} auth"
+        );
+        match request {
+            Some(expected) => assert_eq!(&recorded.json(), expected, "{method} {path} request"),
+            None => assert!(recorded.body.is_empty(), "{method} {path} empty request"),
+        }
+    }
+}
+
+#[test]
+fn emails_send_bulk_pins_cluster_without_idempotency_key() {
+    let body = fixture("bulk_send_request");
+    let (got, recorded) = ok(&fixture("bulk_send_accepted"), |c| {
+        c.emails().send_bulk_with(&body, CLUSTER)
+    });
+    assert_eq!(got, fixture("bulk_send_accepted"));
+    assert_eq!(recorded.method, "POST");
+    assert_eq!(recorded.path, "/api/v1/emails/bulk");
+    assert_eq!(recorded.json(), body);
+    assert_eq!(recorded.header("x-capsule-cluster-id"), Some("NmQpXr"));
+    assert_eq!(recorded.header("idempotency-key"), None);
+
+    let (_, recorded) = ok(&fixture("bulk_send_accepted"), |c| {
+        c.emails().send_bulk(&body)
+    });
+    assert_eq!(recorded.header("x-capsule-cluster-id"), None);
+    assert_eq!(recorded.header("idempotency-key"), None);
+}
+
+#[test]
+fn outbound_message_raw_and_attachment() {
+    let raw = "From: hello@mail.example.com\r\nSubject: Your receipt\r\n\r\nhello\r\n";
+    let (url, rx) = serve(200, raw.as_bytes());
+    let got = client_on(&url)
+        .outbound_messages()
+        .raw(OUTBOUND_MESSAGE)
+        .unwrap();
+    let recorded = rx.recv().unwrap();
+    assert_eq!(got, raw);
+    assert_eq!(recorded.method, "GET");
+    assert_eq!(recorded.path, "/api/v1/outbound_messages/OuTbMs/raw");
+
+    let (url, rx) = serve(200, b"pdf-bytes");
+    let bytes = client_on(&url)
+        .outbound_messages()
+        .download_attachment(OUTBOUND_MESSAGE, 1)
+        .unwrap();
+    let recorded = rx.recv().unwrap();
+    assert_eq!(bytes, b"pdf-bytes");
+    assert_eq!(recorded.method, "GET");
+    assert_eq!(
+        recorded.path,
+        "/api/v1/outbound_messages/OuTbMs/attachments/1"
+    );
 }

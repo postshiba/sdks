@@ -188,6 +188,55 @@ final class ClientTest extends TestCase
             'firewall.update' => ['firewall.update', 'PATCH', '/api/v1/teams/KjkAJW/firewall', 'firewall_update_request', 'firewall', false, fn ($c) => $c->firewall->update(self::load('firewall_update_request'))],
             'firewall.addEntry' => ['firewall.addEntry', 'POST', '/api/v1/teams/KjkAJW/firewall_entries', 'firewall_entry_create_request', 'firewall_entry', false, fn ($c) => $c->firewall->addEntry(self::load('firewall_entry_create_request'))],
             'firewall.deleteEntry' => ['firewall.deleteEntry', 'DELETE', '/api/v1/firewall_entries/BnMkLo', null, 'empty', false, fn ($c) => $c->firewall->deleteEntry("BnMkLo")],
+            'emails.sendBulk' => ['emails.sendBulk', 'POST', '/api/v1/emails/bulk', 'bulk_send_request', 'bulk_send_accepted', false, fn ($c) => $c->emails->sendBulk(self::load('bulk_send_request'))],
+            'emails.listBulk' => ['emails.listBulk', 'GET', '/api/v1/emails/bulk?reference=invites-2026-11-28', null, 'bulk_send_list', false, fn ($c) => $c->emails->listBulk('invites-2026-11-28')],
+            'emails.getBulk' => ['emails.getBulk', 'GET', '/api/v1/emails/bulk/bLkSnD', null, 'bulk_send', false, fn ($c) => $c->emails->getBulk("bLkSnD")],
+            'clusters.reactivate' => ['clusters.reactivate', 'POST', '/api/v1/clusters/NmQpXr/reactivate', null, 'cluster_reactivated', false, fn ($c) => $c->clusters->reactivate("NmQpXr")],
+            'clusters.setAutoBoost' => ['clusters.setAutoBoost', 'PATCH', '/api/v1/clusters/NmQpXr/auto_boost', 'cluster_auto_boost_request', 'cluster_auto_boost', false, fn ($c) => $c->clusters->setAutoBoost("NmQpXr", self::load('cluster_auto_boost_request'))],
+            'network.warmup' => ['network.warmup', 'POST', '/api/v1/teams/KjkAJW/network/warmup', 'network_warmup_request', 'network_warmup', false, fn ($c) => $c->network->warmup(self::load('network_warmup_request'))],
+            'ipPools.list' => ['ipPools.list', 'GET', '/api/v1/teams/KjkAJW/ip_pools?classification=bulk', null, 'ip_pool_list', false, fn ($c) => $c->ipPools->list('bulk')],
+            'ipPools.get' => ['ipPools.get', 'GET', '/api/v1/ip_pools/PoOlIp', null, 'ip_pool', false, fn ($c) => $c->ipPools->get("PoOlIp")],
+            'ipPools.create' => ['ipPools.create', 'POST', '/api/v1/teams/KjkAJW/ip_pools', 'ip_pool_create_request', 'ip_pool_created', false, fn ($c) => $c->ipPools->create(self::load('ip_pool_create_request'))],
+            'ipPools.update' => ['ipPools.update', 'PATCH', '/api/v1/ip_pools/PoOlIp', 'ip_pool_update_request', 'ip_pool_updated', false, fn ($c) => $c->ipPools->update("PoOlIp", self::load('ip_pool_update_request'))],
+            'ipPools.delete' => ['ipPools.delete', 'DELETE', '/api/v1/ip_pools/PoOlIp', null, 'ip_pool_deleted', false, fn ($c) => $c->ipPools->delete("PoOlIp")],
+            'ipPools.addIp' => ['ipPools.addIp', 'POST', '/api/v1/ip_pools/PoOlIp/add_ip', 'ip_pool_add_ip_request', 'ip_pool_ip_added', false, fn ($c) => $c->ipPools->addIp("PoOlIp", self::load('ip_pool_add_ip_request'))],
+            'ipPools.removeIp' => ['ipPools.removeIp', 'POST', '/api/v1/ip_pools/PoOlIp/remove_ip', 'ip_pool_remove_ip_request', 'ip_pool_ip_removed', false, fn ($c) => $c->ipPools->removeIp("PoOlIp", self::load('ip_pool_remove_ip_request'))],
+            'ipPools.attach' => ['ipPools.attach', 'POST', '/api/v1/ip_pools/PoOlIp/attach', 'ip_pool_attach_request', 'ip_pool_attached', false, fn ($c) => $c->ipPools->attach("PoOlIp", self::load('ip_pool_attach_request'))],
+            'ipPools.detach' => ['ipPools.detach', 'POST', '/api/v1/ip_pools/PoOlIp/detach', 'ip_pool_attach_request', 'ip_pool_detached', false, fn ($c) => $c->ipPools->detach("PoOlIp", self::load('ip_pool_attach_request'))],
+            'sendingDomains.flushQueue' => ['sendingDomains.flushQueue', 'POST', '/api/v1/sending_domains/HsVtYk/flush_queue', null, 'sending_domain_flushed', false, fn ($c) => $c->sendingDomains->flushQueue("HsVtYk")],
+            'sendingDomains.move' => ['sendingDomains.move', 'POST', '/api/v1/sending_domains/HsVtYk/move', 'sending_domain_move_request', 'sending_domain_moved', false, fn ($c) => $c->sendingDomains->move("HsVtYk", self::load('sending_domain_move_request'))],
+            'sendingDomains.canISendThis' => ['sendingDomains.canISendThis', 'POST', '/api/v1/sending_domains/HsVtYk/can_i_send_this', null, 'can_i_send_this_started', false, fn ($c) => $c->sendingDomains->canISendThis("HsVtYk")],
+            'sendingDomains.canISendThisResult' => ['sendingDomains.canISendThisResult', 'GET', '/api/v1/sending_domains/HsVtYk/can_i_send_this?token=tok_cist', null, 'can_i_send_this_ready', false, fn ($c) => $c->sendingDomains->canISendThisResult("HsVtYk", 'tok_cist')],
+            'tenants.update' => ['tenants.update', 'PATCH', '/api/v1/tenants/WbLcFd', 'tenant_update_request', 'tenant_updated', false, fn ($c) => $c->tenants->update("WbLcFd", self::load('tenant_update_request'))],
+            'tenants.suspend' => ['tenants.suspend', 'POST', '/api/v1/tenants/WbLcFd/suspend', null, 'tenant_suspended', false, fn ($c) => $c->tenants->suspend("WbLcFd")],
+            'tenants.resume' => ['tenants.resume', 'POST', '/api/v1/tenants/WbLcFd/resume', null, 'tenant_resumed', false, fn ($c) => $c->tenants->resume("WbLcFd")],
+            'inboxes.update' => ['inboxes.update', 'PATCH', '/api/v1/inboxes/PqRzMn', 'inbox_update_request', 'inbox_updated', false, fn ($c) => $c->inboxes->update("PqRzMn", self::load('inbox_update_request'))],
+            'outboundMessages.list' => ['outboundMessages.list', 'GET', '/api/v1/teams/KjkAJW/outbound_messages?q=receipt&before=OuTbMs&limit=25', null, 'outbound_message_list', false, fn ($c) => $c->outboundMessages->list(['q' => 'receipt', 'before' => 'OuTbMs', 'limit' => 25])],
+            'outboundMessages.get' => ['outboundMessages.get', 'GET', '/api/v1/outbound_messages/OuTbMs', null, 'outbound_message', false, fn ($c) => $c->outboundMessages->get("OuTbMs")],
+            'outboundRetention.get' => ['outboundRetention.get', 'GET', '/api/v1/teams/KjkAJW/outbound_retention', null, 'outbound_retention', false, fn ($c) => $c->outboundRetention->get()],
+            'outboundRetention.update' => ['outboundRetention.update', 'PATCH', '/api/v1/teams/KjkAJW/outbound_retention', 'outbound_retention_update_request', 'outbound_retention_updated', false, fn ($c) => $c->outboundRetention->update(self::load('outbound_retention_update_request'))],
+            'dkimSigning.get' => ['dkimSigning.get', 'GET', '/api/v1/teams/KjkAJW/dkim_signing', null, 'dkim_signing', false, fn ($c) => $c->dkimSigning->get()],
+            'dkimSigning.update' => ['dkimSigning.update', 'PATCH', '/api/v1/teams/KjkAJW/dkim_signing', 'dkim_signing_update_request', 'dkim_signing_updated', false, fn ($c) => $c->dkimSigning->update(self::load('dkim_signing_update_request'))],
+            'recipients.get' => ['recipients.get', 'GET', '/api/v1/teams/KjkAJW/recipients?email=dest%40example.com', null, 'recipient', false, fn ($c) => $c->recipients->get('dest@example.com')],
+            'analytics.get' => ['analytics.get', 'GET', '/api/v1/teams/KjkAJW/analytics?since=2026-09-15&until=2026-09-16&dimension=mx_provider&min_processed=5&compare=true&compare_since=2026-09-14&compare_until=2026-09-15', null, 'analytics', false, fn ($c) => $c->analytics->get(['since' => '2026-09-15', 'until' => '2026-09-16', 'dimension' => 'mx_provider', 'min_processed' => 5, 'compare' => true, 'compare_since' => '2026-09-14', 'compare_until' => '2026-09-15'])],
+            'status.get' => ['status.get', 'GET', '/api/v1/teams/KjkAJW/status', null, 'status', false, fn ($c) => $c->status->get()],
+            'plannedSends.list' => ['plannedSends.list', 'GET', '/api/v1/teams/KjkAJW/planned_sends', null, 'planned_send_list', false, fn ($c) => $c->plannedSends->list()],
+            'plannedSends.get' => ['plannedSends.get', 'GET', '/api/v1/planned_sends/PlAnSd', null, 'planned_send', false, fn ($c) => $c->plannedSends->get("PlAnSd")],
+            'plannedSends.create' => ['plannedSends.create', 'POST', '/api/v1/teams/KjkAJW/planned_sends', 'planned_send_create_request', 'planned_send_created', false, fn ($c) => $c->plannedSends->create(self::load('planned_send_create_request'))],
+            'plannedSends.cancel' => ['plannedSends.cancel', 'DELETE', '/api/v1/planned_sends/PlAnSd', null, 'planned_send_cancelled', false, fn ($c) => $c->plannedSends->cancel("PlAnSd")],
+            'supportTickets.list' => ['supportTickets.list', 'GET', '/api/v1/teams/KjkAJW/support_tickets?all=true', null, 'support_ticket_list', false, fn ($c) => $c->supportTickets->list(true)],
+            'supportTickets.get' => ['supportTickets.get', 'GET', '/api/v1/support_tickets/SuPtKt', null, 'support_ticket', false, fn ($c) => $c->supportTickets->get("SuPtKt")],
+            'supportTickets.create' => ['supportTickets.create', 'POST', '/api/v1/teams/KjkAJW/support_tickets', 'support_ticket_create_request', 'support_ticket_created', false, fn ($c) => $c->supportTickets->create(self::load('support_ticket_create_request'))],
+            'supportTickets.reply' => ['supportTickets.reply', 'POST', '/api/v1/support_tickets/SuPtKt/reply', 'support_ticket_reply_request', 'support_ticket_replied', false, fn ($c) => $c->supportTickets->reply("SuPtKt", self::load('support_ticket_reply_request'))],
+            'smtpCredentials.enable' => ['smtpCredentials.enable', 'POST', '/api/v1/teams/KjkAJW/clusters/NmQpXr/smtp_credentials/RvWsXq/enable', null, 'smtp_credential_enabled', false, fn ($c) => $c->smtpCredentials->enable("NmQpXr", "RvWsXq")],
+            'webhooks.sendTest' => ['webhooks.sendTest', 'POST', '/api/v1/webhook_endpoints/CdFgHj/send_test', null, 'webhook_send_test', false, fn ($c) => $c->webhooks->sendTest("CdFgHj")],
+            'suppressions.bulkDelete' => ['suppressions.bulkDelete', 'POST', '/api/v1/teams/KjkAJW/suppressions/bulk_delete', 'suppression_bulk_delete_request', 'suppression_bulk_delete', false, fn ($c) => $c->suppressions->bulkDelete(self::load('suppression_bulk_delete_request'))],
+            'shieldSites.list' => ['shieldSites.list', 'GET', '/api/v1/teams/KjkAJW/shield_sites', null, 'shield_site_list', false, fn ($c) => $c->shieldSites->list()],
+            'shieldSites.get' => ['shieldSites.get', 'GET', '/api/v1/shield_sites/ShLdSt', null, 'shield_site', false, fn ($c) => $c->shieldSites->get("ShLdSt")],
+            'shieldSites.create' => ['shieldSites.create', 'POST', '/api/v1/teams/KjkAJW/shield_sites', 'shield_site_create_request', 'shield_site_created', false, fn ($c) => $c->shieldSites->create(self::load('shield_site_create_request'))],
+            'shieldSites.update' => ['shieldSites.update', 'PATCH', '/api/v1/shield_sites/ShLdSt', 'shield_site_update_request', 'shield_site_updated', false, fn ($c) => $c->shieldSites->update("ShLdSt", self::load('shield_site_update_request'))],
+            'shieldSites.rotateSecret' => ['shieldSites.rotateSecret', 'POST', '/api/v1/shield_sites/ShLdSt/rotate_secret', null, 'shield_site_rotated', false, fn ($c) => $c->shieldSites->rotateSecret("ShLdSt")],
+            'shieldSites.delete' => ['shieldSites.delete', 'DELETE', '/api/v1/shield_sites/ShLdSt', null, 'empty', false, fn ($c) => $c->shieldSites->delete("ShLdSt")],
         ];
     }
 
@@ -201,6 +250,82 @@ final class ClientTest extends TestCase
 
         $this->assertSame('GET', $http->last()['method']);
         $this->assertSame('https://api.example.test/api/v1/inboxes/PqRzMn/inbound_messages/GxTyVu/attachments/1', $http->last()['url']);
+        $this->assertSame('PNGDATA', $got);
+    }
+
+    public function testSendBulkWithClusterIdAndNoIdempotencyKey(): void
+    {
+        $http = new FakeHttp();
+        $http->enqueueJson(200, $this->fixture('bulk_send_accepted'));
+        $client = $this->client($http);
+
+        $got = $client->emails->sendBulk($this->fixture('bulk_send_request'), 'NmQpXr');
+
+        $this->assertSame('POST', $http->last()['method']);
+        $this->assertSame('https://api.example.test/api/v1/emails/bulk', $http->last()['url']);
+        $this->assertSame('NmQpXr', $http->last()['headers']['X-Capsule-Cluster-Id']);
+        $this->assertArrayNotHasKey('Idempotency-Key', $http->last()['headers']);
+        $this->assertSame($this->fixture('bulk_send_request'), json_decode($http->last()['body'], true));
+        $this->assertSame($this->fixture('bulk_send_accepted'), $got);
+    }
+
+    public function testSendBulkWithoutClusterIdOmitsHeader(): void
+    {
+        $http = new FakeHttp();
+        $http->enqueueJson(200, $this->fixture('bulk_send_accepted'));
+        $client = $this->client($http);
+
+        $client->emails->sendBulk($this->fixture('bulk_send_request'));
+
+        $this->assertArrayNotHasKey('X-Capsule-Cluster-Id', $http->last()['headers']);
+        $this->assertArrayNotHasKey('Idempotency-Key', $http->last()['headers']);
+    }
+
+    public function testOptionalQueryParametersAreOmittedWhenUnset(): void
+    {
+        $http = new FakeHttp();
+        $client = $this->client($http);
+
+        $client->emails->listBulk();
+        $this->assertSame('https://api.example.test/api/v1/emails/bulk', $http->last()['url']);
+        $client->ipPools->list();
+        $this->assertSame('https://api.example.test/api/v1/teams/KjkAJW/ip_pools', $http->last()['url']);
+        $client->outboundMessages->list(['limit' => 10]);
+        $this->assertSame('https://api.example.test/api/v1/teams/KjkAJW/outbound_messages?limit=10', $http->last()['url']);
+        $client->analytics->get();
+        $this->assertSame('https://api.example.test/api/v1/teams/KjkAJW/analytics', $http->last()['url']);
+        $client->analytics->get(['compare' => false]);
+        $this->assertSame('https://api.example.test/api/v1/teams/KjkAJW/analytics?compare=false', $http->last()['url']);
+        $client->supportTickets->list();
+        $this->assertSame('https://api.example.test/api/v1/teams/KjkAJW/support_tickets', $http->last()['url']);
+        $client->supportTickets->list(false);
+        $this->assertSame('https://api.example.test/api/v1/teams/KjkAJW/support_tickets?all=false', $http->last()['url']);
+    }
+
+    public function testOutboundMessageRawReturnsString(): void
+    {
+        $http = new FakeHttp();
+        $mime = "From: hello@mail.example.com\r\nTo: you@example.com\r\nSubject: Your receipt\r\n\r\nThanks";
+        $http->enqueue(200, $mime);
+        $client = $this->client($http);
+
+        $got = $client->outboundMessages->raw('OuTbMs');
+
+        $this->assertSame('GET', $http->last()['method']);
+        $this->assertSame('https://api.example.test/api/v1/outbound_messages/OuTbMs/raw', $http->last()['url']);
+        $this->assertSame($mime, $got);
+    }
+
+    public function testOutboundMessageDownloadAttachmentPath(): void
+    {
+        $http = new FakeHttp();
+        $http->enqueue(200, 'PNGDATA');
+        $client = $this->client($http);
+
+        $got = $client->outboundMessages->downloadAttachment('OuTbMs', 1);
+
+        $this->assertSame('GET', $http->last()['method']);
+        $this->assertSame('https://api.example.test/api/v1/outbound_messages/OuTbMs/attachments/1', $http->last()['url']);
         $this->assertSame('PNGDATA', $got);
     }
 

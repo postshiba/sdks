@@ -289,6 +289,225 @@ module PostShiba
       request(:delete, "/api/v1/firewall_entries/#{id}")
     end
 
+    def send_bulk_email(body, cluster_id: nil)
+      headers = {}
+      headers["X-Capsule-Cluster-Id"] = cluster_id.to_s unless cluster_id.nil? || cluster_id.to_s.empty?
+      request(:post, "/api/v1/emails/bulk", body: body, headers: headers)
+    end
+
+    def list_bulk_sends(reference: nil)
+      request(:get, "/api/v1/emails/bulk", query: {reference: reference})
+    end
+
+    def get_bulk_send(id)
+      request(:get, "/api/v1/emails/bulk/#{id}")
+    end
+
+    def reactivate_cluster(id)
+      request(:post, "/api/v1/clusters/#{id}/reactivate")
+    end
+
+    def set_cluster_auto_boost(id, body)
+      request(:patch, "/api/v1/clusters/#{id}/auto_boost", body: body)
+    end
+
+    def warmup_network(body)
+      request(:post, "/api/v1/teams/#{require_team_id}/network/warmup", body: body)
+    end
+
+    def list_ip_pools(classification: nil)
+      request(:get, "/api/v1/teams/#{require_team_id}/ip_pools", query: {classification: classification})
+    end
+
+    def get_ip_pool(id)
+      request(:get, "/api/v1/ip_pools/#{id}")
+    end
+
+    def create_ip_pool(body)
+      request(:post, "/api/v1/teams/#{require_team_id}/ip_pools", body: body)
+    end
+
+    def update_ip_pool(id, body)
+      request(:patch, "/api/v1/ip_pools/#{id}", body: body)
+    end
+
+    def delete_ip_pool(id)
+      request(:delete, "/api/v1/ip_pools/#{id}")
+    end
+
+    def add_ip_pool_ip(id, body)
+      request(:post, "/api/v1/ip_pools/#{id}/add_ip", body: body)
+    end
+
+    def remove_ip_pool_ip(id, body)
+      request(:post, "/api/v1/ip_pools/#{id}/remove_ip", body: body)
+    end
+
+    def attach_ip_pool(id, body)
+      request(:post, "/api/v1/ip_pools/#{id}/attach", body: body)
+    end
+
+    def detach_ip_pool(id, body)
+      request(:post, "/api/v1/ip_pools/#{id}/detach", body: body)
+    end
+
+    def flush_sending_domain_queue(id)
+      request(:post, "/api/v1/sending_domains/#{id}/flush_queue")
+    end
+
+    def move_sending_domain(id, body)
+      request(:post, "/api/v1/sending_domains/#{id}/move", body: body)
+    end
+
+    def can_i_send_this(id)
+      request(:post, "/api/v1/sending_domains/#{id}/can_i_send_this")
+    end
+
+    def can_i_send_this_result(id, token:)
+      raise ArgumentError, "token is required" if token.nil? || token.to_s.empty?
+
+      request(:get, "/api/v1/sending_domains/#{id}/can_i_send_this", query: {token: token})
+    end
+
+    def update_tenant(id, body)
+      request(:patch, "/api/v1/tenants/#{id}", body: body)
+    end
+
+    def suspend_tenant(id)
+      request(:post, "/api/v1/tenants/#{id}/suspend")
+    end
+
+    def resume_tenant(id)
+      request(:post, "/api/v1/tenants/#{id}/resume")
+    end
+
+    def update_inbox(id, body)
+      request(:patch, "/api/v1/inboxes/#{id}", body: body)
+    end
+
+    def list_outbound_messages(q: nil, before: nil, limit: nil)
+      request(:get, "/api/v1/teams/#{require_team_id}/outbound_messages", query: {q: q, before: before, limit: limit})
+    end
+
+    def get_outbound_message(id)
+      request(:get, "/api/v1/outbound_messages/#{id}")
+    end
+
+    def get_raw_outbound_message(id)
+      request(:get, "/api/v1/outbound_messages/#{id}/raw", json: false)
+    end
+
+    def download_outbound_attachment(id, index)
+      request(:get, "/api/v1/outbound_messages/#{id}/attachments/#{index}", json: false)
+    end
+
+    def get_outbound_retention
+      request(:get, "/api/v1/teams/#{require_team_id}/outbound_retention")
+    end
+
+    def update_outbound_retention(body)
+      request(:patch, "/api/v1/teams/#{require_team_id}/outbound_retention", body: body)
+    end
+
+    def get_dkim_signing
+      request(:get, "/api/v1/teams/#{require_team_id}/dkim_signing")
+    end
+
+    def update_dkim_signing(body)
+      request(:patch, "/api/v1/teams/#{require_team_id}/dkim_signing", body: body)
+    end
+
+    def get_recipient(email:)
+      raise ArgumentError, "email is required" if email.nil? || email.to_s.empty?
+
+      request(:get, "/api/v1/teams/#{require_team_id}/recipients", query: {email: email})
+    end
+
+    def get_analytics(since: nil, until: nil, dimension: nil, min_processed: nil, compare: nil, compare_since: nil, compare_until: nil)
+      query = {
+        since: since,
+        until: binding.local_variable_get(:until),
+        dimension: dimension,
+        min_processed: min_processed,
+        compare: compare,
+        compare_since: compare_since,
+        compare_until: compare_until
+      }
+      request(:get, "/api/v1/teams/#{require_team_id}/analytics", query: query)
+    end
+
+    def get_status
+      request(:get, "/api/v1/teams/#{require_team_id}/status")
+    end
+
+    def list_planned_sends
+      request(:get, "/api/v1/teams/#{require_team_id}/planned_sends")
+    end
+
+    def get_planned_send(id)
+      request(:get, "/api/v1/planned_sends/#{id}")
+    end
+
+    def create_planned_send(body)
+      request(:post, "/api/v1/teams/#{require_team_id}/planned_sends", body: body)
+    end
+
+    def cancel_planned_send(id)
+      request(:delete, "/api/v1/planned_sends/#{id}")
+    end
+
+    def list_support_tickets(all: nil)
+      request(:get, "/api/v1/teams/#{require_team_id}/support_tickets", query: {all: all})
+    end
+
+    def get_support_ticket(id)
+      request(:get, "/api/v1/support_tickets/#{id}")
+    end
+
+    def create_support_ticket(body)
+      request(:post, "/api/v1/teams/#{require_team_id}/support_tickets", body: body)
+    end
+
+    def reply_to_support_ticket(id, body)
+      request(:post, "/api/v1/support_tickets/#{id}/reply", body: body)
+    end
+
+    def enable_smtp_credential(cluster_id, id)
+      request(:post, "/api/v1/teams/#{require_team_id}/clusters/#{cluster_id}/smtp_credentials/#{id}/enable")
+    end
+
+    def send_test_webhook(id)
+      request(:post, "/api/v1/webhook_endpoints/#{id}/send_test")
+    end
+
+    def bulk_delete_suppressions(body)
+      request(:post, "/api/v1/teams/#{require_team_id}/suppressions/bulk_delete", body: body)
+    end
+
+    def list_shield_sites
+      request(:get, "/api/v1/teams/#{require_team_id}/shield_sites")
+    end
+
+    def get_shield_site(id)
+      request(:get, "/api/v1/shield_sites/#{id}")
+    end
+
+    def create_shield_site(body)
+      request(:post, "/api/v1/teams/#{require_team_id}/shield_sites", body: body)
+    end
+
+    def update_shield_site(id, body)
+      request(:patch, "/api/v1/shield_sites/#{id}", body: body)
+    end
+
+    def rotate_shield_site_secret(id)
+      request(:post, "/api/v1/shield_sites/#{id}/rotate_secret")
+    end
+
+    def delete_shield_site(id)
+      request(:delete, "/api/v1/shield_sites/#{id}")
+    end
+
     private
 
     def require_team_id
@@ -297,8 +516,8 @@ module PostShiba
       @team_id
     end
 
-    def request(method, path, body: nil, headers: {}, json: true)
-      uri = URI.parse("#{@base_url}#{path}")
+    def request(method, path, body: nil, headers: {}, json: true, query: nil)
+      uri = URI.parse("#{@base_url}#{path}#{query_string(query)}")
       req = http_class(method).new(uri.request_uri)
       req["Authorization"] = "Bearer #{@api_key}"
       req["Accept"] = "application/json"
@@ -314,6 +533,15 @@ module PostShiba
       return response.body unless json
 
       parse_json(response.body)
+    end
+
+    def query_string(query)
+      return "" if query.nil?
+
+      pairs = query.reject { |_key, value| value.nil? }.map { |key, value| [key.to_s, value.to_s] }
+      return "" if pairs.empty?
+
+      "?#{URI.encode_www_form(pairs)}"
     end
 
     def perform(uri, req)

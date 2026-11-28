@@ -1,0 +1,7 @@
+{
+  "token": "tok_cist",
+  "email": "tok_cist@canisendthis.com",
+  "poll_after_seconds": 2,
+  "poll_path": "/api/v1/sending_domains/HsVtYk/can_i_send_this",
+  "report_url": "https://canisendthis.com/tok_cist"
+}

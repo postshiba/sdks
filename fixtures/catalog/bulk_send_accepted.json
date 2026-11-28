@@ -1,0 +1,17 @@
+{
+  "id": "bLkSnD",
+  "reference": "invites-2026-11-28",
+  "status": "accepted",
+  "cluster_id": "NmQpXr",
+  "total_messages": 1,
+  "released_count": 0,
+  "failed_count": 0,
+  "submitted_at": "2026-11-28T09:00:00Z",
+  "completed_at": null,
+  "messages": [
+    {
+      "to": "ada@example.com",
+      "message_id": "6f1c2a9e-0d4b-4c55-9a43-2b7f1e8d3c10@mail.example.com"
+    }
+  ]
+}

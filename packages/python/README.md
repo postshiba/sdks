@@ -44,6 +44,40 @@ Pass `cluster_id` to send `X-Capsule-Cluster-Id`. The path stays `POST /api/v1/e
 client.emails.send(body, cluster_id="NmQpXr")
 ```
 
+### Send in bulk
+
+Send up to 1,000 `messages` in one request. Each message has `to`, and optionally `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.
+
+```python
+client.emails.send_bulk({
+	"from": "Party <hello@mail.example.com>",
+	"subject": "{{ name }}, you're invited",
+	"html": "<p>RSVP at {{ rsvp_url }}</p>",
+	"text": "RSVP at {{ rsvp_url }}",
+	"reply_to": "rsvp+{{ guest_id }}@inbox.example.com",
+	"headers": {
+		"List-Unsubscribe": "<{{ unsubscribe_url }}>",
+		"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+	},
+	"unique_args": {"event_id": "evt_1"},
+	"reference": "invites-2026-11-28",
+	"messages": [
+		{
+			"to": "ada@example.com",
+			"name": "Ada",
+			"variables": {
+				"guest_id": "g1",
+				"rsvp_url": "https://example.com/r/g1",
+				"unsubscribe_url": "https://example.com/u/g1",
+			},
+			"unique_args": {"invite_id": "inv_1"},
+		},
+	],
+})
+```
+
+Bulk sends take no idempotency key. If a request times out, call `client.emails.list_bulk(reference="invites-2026-11-28")` before retrying.
+
 ## Django
 
 ```python
@@ -95,6 +129,9 @@ client.emails.send({
 	"to": ["you@example.com"],
 	"template": {"id": "welcome", "variables": {"name": "Ada"}},
 })
+client.emails.send_bulk(bulk_body, cluster_id="NmQpXr")
+client.emails.list_bulk(reference="invites-2026-11-28")
+client.emails.get_bulk("bLkSnD")
 ```
 
 ### Clusters
@@ -110,6 +147,8 @@ client.clusters.delete("NmQpXr")
 client.clusters.boost("NmQpXr", {"sku": "small_to_large"})
 client.clusters.extend_boost("NmQpXr", {"idempotency_key": "extend-1"})
 client.clusters.cancel_boost("NmQpXr")
+client.clusters.reactivate("NmQpXr")
+client.clusters.set_auto_boost("NmQpXr", {"sku": "small_to_medium", "monthly_limit": 3})
 ```
 
 ### Network
@@ -121,6 +160,21 @@ client.network.assign({"ip_address_id": "IpQwEr", "cluster_id": "NmQpXr"})
 client.network.unassign({"ip_address_id": "IpQwEr", "cluster_id": "NmQpXr"})
 client.network.switch({"ip_address_id": "IpQwEr", "cluster_id": "NmQpXr"})
 client.network.release({"ip_address_id": "IpQwEr"})
+client.network.warmup({"ip_address_id": "IpQwEr", "warmup_mode": "slow"})
+```
+
+### IP pools
+
+```python
+client.ip_pools.list(classification="bulk")
+client.ip_pools.get("PoOlIp")
+client.ip_pools.create({"name": "site_123", "classification": "bulk", "warmup_overflow": True})
+client.ip_pools.update("PoOlIp", {"name": "site_123_bulk", "warmup_overflow": False})
+client.ip_pools.delete("PoOlIp")
+client.ip_pools.add_ip("PoOlIp", {"ip_address_id": "IpQwEr", "weight": 100})
+client.ip_pools.remove_ip("PoOlIp", {"ip_address_id": "IpQwEr"})
+client.ip_pools.attach("PoOlIp", {"cluster_id": "NmQpXr"})
+client.ip_pools.detach("PoOlIp", {"cluster_id": "NmQpXr"})
 ```
 
 ### Sending domains
@@ -136,6 +190,10 @@ client.sending_domains.suspend("HsVtYk")
 client.sending_domains.resume("HsVtYk")
 client.sending_domains.make_primary("HsVtYk")
 client.sending_domains.delete("HsVtYk")
+client.sending_domains.flush_queue("HsVtYk")
+client.sending_domains.move("HsVtYk", {"sending_domain": {"tenant_id": "WbLcFd"}})
+check = client.sending_domains.can_i_send_this("HsVtYk")
+client.sending_domains.can_i_send_this_result("HsVtYk", check["token"])
 ```
 
 ### Tenants
@@ -144,6 +202,9 @@ client.sending_domains.delete("HsVtYk")
 client.tenants.list()
 client.tenants.get("WbLcFd")
 client.tenants.create({"tenant": {"name": "Acme Florist"}})
+client.tenants.update("WbLcFd", {"tenant": {"suppress_hard_bounces": False}})
+client.tenants.suspend("WbLcFd")
+client.tenants.resume("WbLcFd")
 client.tenants.delete("WbLcFd")
 ```
 
@@ -160,6 +221,7 @@ client.inboxes.create({
 		"forward_to": "you@example.com",
 	},
 })
+client.inboxes.update("PqRzMn", {"inbox": {"webhook_url": "https://hooks.example.com/mail", "webhook_format": "json"}})
 client.inboxes.verify("PqRzMn")
 client.inboxes.delete("PqRzMn")
 ```
@@ -170,6 +232,56 @@ client.inboxes.delete("PqRzMn")
 client.messages.list("PqRzMn")
 client.messages.get("PqRzMn", "GxTyVu")
 client.messages.download_attachment("PqRzMn", "GxTyVu", 1)
+```
+
+### Outbound messages
+
+```python
+client.outbound_messages.list(q="receipt", before="OuTbMs", limit=25)
+client.outbound_messages.get("OuTbMs")
+client.outbound_messages.raw("OuTbMs")  # message/rfc822 as a string
+client.outbound_messages.download_attachment("OuTbMs", 1)  # bytes
+client.outbound_retention.get()
+client.outbound_retention.update({"team": {"outbound_retention_days": 45}})
+```
+
+### DKIM signing
+
+```python
+client.dkim_signing.get()
+client.dkim_signing.update({"team": {"sign_with_primary_domain": False}})
+```
+
+### Recipients, analytics, and status
+
+```python
+client.recipients.get("dest@example.com")
+client.analytics.get(since="2026-09-15T12:00:00Z", until="2026-09-16T12:00:00Z", dimension="mx_provider", compare=True)
+client.status.get()
+```
+
+`analytics.get` also takes `min_processed`, `compare_since`, and `compare_until`. Only the arguments you pass are sent.
+
+### Planned sends
+
+```python
+client.planned_sends.list()
+client.planned_sends.get("PlAnSd")
+client.planned_sends.create({
+	"planned_send": {"cluster_id": "NmQpXr", "volume_per_hour": 500, "scheduled_for": "2026-09-21T09:00:00Z", "name": "Launch"},
+})
+client.planned_sends.cancel("PlAnSd")
+```
+
+### Support tickets
+
+```python
+client.support_tickets.list(all=True)
+client.support_tickets.get("SuPtKt")
+client.support_tickets.create({
+	"support_ticket": {"subject": "Forwarded mail bounces with SPF fail", "category": "receiving", "body": "..."},
+})
+client.support_tickets.reply("SuPtKt", {"support_ticket_message": {"body": "It still bounces."}})
 ```
 
 ### Events
@@ -184,6 +296,7 @@ client.events.get("JkLmNp")
 
 ```python
 client.smtp_credentials.create("NmQpXr", {"smtp_credential": {"tenant_id": "WbLcFd"}})
+client.smtp_credentials.enable("NmQpXr", "RvWsXq")
 client.smtp_credentials.delete("NmQpXr", "RvWsXq")
 ```
 
@@ -194,6 +307,7 @@ client.webhooks.list()
 client.webhooks.get("CdFgHj")
 client.webhooks.create({"webhook_endpoint": {"url": "https://hooks.example.com/capsule", "event_types": ["delivered"]}})
 client.webhooks.update("CdFgHj", {"webhook_endpoint": {"enabled": False, "event_types": ["delivered", "bounce"]}})
+client.webhooks.send_test("CdFgHj")
 client.webhooks.delete("CdFgHj")
 ```
 
@@ -224,6 +338,7 @@ Send uses the published snapshot. `get` and member routes accept the public id o
 client.suppressions.list()
 client.suppressions.create({"suppression": {"email": "blocked@example.com", "tenant_id": "WbLcFd"}})
 client.suppressions.import_({"emails": ["blocked@example.com", "old@example.com"], "tenant_id": "WbLcFd"})
+client.suppressions.bulk_delete({"emails": ["blocked@example.com"], "reason": "bounce", "tenant_id": "WbLcFd"})
 client.suppressions.delete("YtReWq")
 ```
 
@@ -234,6 +349,17 @@ client.firewall.get()
 client.firewall.update({"firewall": {"enabled_checks": ["temp_providers"]}})
 client.firewall.add_entry({"firewall_entry": {"list": "deny", "value": "mailinator.com"}})
 client.firewall.delete_entry("BnMkLo")
+```
+
+### ShieldShiba sites
+
+```python
+client.shield_sites.list()
+client.shield_sites.get("ShLdSt")
+client.shield_sites.create({"shield_site": {"name": "Signup", "allowed_hostnames": "acme.com, app.acme.com"}})
+client.shield_sites.update("ShLdSt", {"shield_site": {"block_free_email": True}})
+client.shield_sites.rotate_secret("ShLdSt")
+client.shield_sites.delete("ShLdSt")
 ```
 
 ## Verify webhooks

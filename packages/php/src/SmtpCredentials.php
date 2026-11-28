@@ -17,6 +17,14 @@ class SmtpCredentials
         );
     }
 
+    public function enable(string $clusterId, string $id): mixed
+    {
+        return $this->client->request(
+            'POST',
+            '/api/v1/teams/'.$this->client->teamId().'/clusters/'.$clusterId.'/smtp_credentials/'.$id.'/enable',
+        );
+    }
+
     public function delete(string $clusterId, string $id): mixed
     {
         return $this->client->request(

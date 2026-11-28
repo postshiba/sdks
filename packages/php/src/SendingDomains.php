@@ -57,4 +57,27 @@ class SendingDomains
     {
         return $this->client->request('DELETE', '/api/v1/sending_domains/'.$id);
     }
+
+    public function flushQueue(string $id): mixed
+    {
+        return $this->client->request('POST', '/api/v1/sending_domains/'.$id.'/flush_queue');
+    }
+
+    public function move(string $id, array $params): mixed
+    {
+        return $this->client->request('POST', '/api/v1/sending_domains/'.$id.'/move', $params);
+    }
+
+    public function canISendThis(string $id): mixed
+    {
+        return $this->client->request('POST', '/api/v1/sending_domains/'.$id.'/can_i_send_this');
+    }
+
+    public function canISendThisResult(string $id, string $token): mixed
+    {
+        return $this->client->request(
+            'GET',
+            '/api/v1/sending_domains/'.$id.'/can_i_send_this'.PostShiba::query(['token' => $token]),
+        );
+    }
 }

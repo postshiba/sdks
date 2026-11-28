@@ -40,6 +40,23 @@ public sealed class EmailsResource
             sandbox,
             idempotencyKey,
             cancellationToken: cancellationToken);
+
+    public Task<JsonElement> SendBulkAsync(
+        object body,
+        CancellationToken cancellationToken = default,
+        string? clusterId = null) =>
+        _client.SendAsync(
+            HttpMethod.Post,
+            "/api/v1/emails/bulk",
+            body,
+            clusterId: clusterId,
+            cancellationToken: cancellationToken);
+
+    public Task<JsonElement> ListBulkAsync(string? reference = null, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, Client.WithQuery("/api/v1/emails/bulk", ("reference", reference)), cancellationToken: cancellationToken);
+
+    public Task<JsonElement> GetBulkAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, $"/api/v1/emails/bulk/{id}", cancellationToken: cancellationToken);
 }
 
 public sealed class ClustersResource
@@ -76,6 +93,12 @@ public sealed class ClustersResource
 
     public Task<JsonElement> CancelBoostAsync(string id, CancellationToken cancellationToken = default) =>
         _client.SendAsync(HttpMethod.Post, $"/api/v1/clusters/{id}/cancel_boost", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> ReactivateAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/clusters/{id}/reactivate", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> SetAutoBoostAsync(string id, object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Patch, $"/api/v1/clusters/{id}/auto_boost", body, cancellationToken: cancellationToken);
 }
 
 public sealed class NetworkResource
@@ -100,6 +123,9 @@ public sealed class NetworkResource
 
     public Task<JsonElement> ReleaseAsync(object body, CancellationToken cancellationToken = default) =>
         _client.SendAsync(HttpMethod.Post, _client.Team("/network/release"), body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> WarmupAsync(object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, _client.Team("/network/warmup"), body, cancellationToken: cancellationToken);
 }
 
 public sealed class SendingDomainsResource
@@ -136,6 +162,21 @@ public sealed class SendingDomainsResource
 
     public Task<JsonElement> DeleteAsync(string id, CancellationToken cancellationToken = default) =>
         _client.SendAsync(HttpMethod.Delete, $"/api/v1/sending_domains/{id}", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> FlushQueueAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/sending_domains/{id}/flush_queue", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> MoveAsync(string id, object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/sending_domains/{id}/move", body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> CanISendThisAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/sending_domains/{id}/can_i_send_this", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> CanISendThisResultAsync(string id, string token, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(token);
+        return _client.SendAsync(HttpMethod.Get, Client.WithQuery($"/api/v1/sending_domains/{id}/can_i_send_this", ("token", token)), cancellationToken: cancellationToken);
+    }
 }
 
 public sealed class TenantsResource
@@ -154,6 +195,15 @@ public sealed class TenantsResource
 
     public Task<JsonElement> DeleteAsync(string id, CancellationToken cancellationToken = default) =>
         _client.SendAsync(HttpMethod.Delete, $"/api/v1/tenants/{id}", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> UpdateAsync(string id, object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Patch, $"/api/v1/tenants/{id}", body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> SuspendAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/tenants/{id}/suspend", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> ResumeAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/tenants/{id}/resume", cancellationToken: cancellationToken);
 }
 
 public sealed class InboxesResource
@@ -175,6 +225,9 @@ public sealed class InboxesResource
 
     public Task<JsonElement> DeleteAsync(string id, CancellationToken cancellationToken = default) =>
         _client.SendAsync(HttpMethod.Delete, $"/api/v1/inboxes/{id}", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> UpdateAsync(string id, object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Patch, $"/api/v1/inboxes/{id}", body, cancellationToken: cancellationToken);
 }
 
 public sealed class MessagesResource
@@ -217,6 +270,9 @@ public sealed class SmtpCredentialsResource
 
     public Task<JsonElement> DeleteAsync(string clusterId, string id, CancellationToken cancellationToken = default) =>
         _client.SendAsync(HttpMethod.Delete, _client.Team($"/clusters/{clusterId}/smtp_credentials/{id}"), cancellationToken: cancellationToken);
+
+    public Task<JsonElement> EnableAsync(string clusterId, string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, _client.Team($"/clusters/{clusterId}/smtp_credentials/{id}/enable"), cancellationToken: cancellationToken);
 }
 
 public sealed class WebhooksResource
@@ -238,6 +294,9 @@ public sealed class WebhooksResource
 
     public Task<JsonElement> DeleteAsync(string id, CancellationToken cancellationToken = default) =>
         _client.SendAsync(HttpMethod.Delete, $"/api/v1/webhook_endpoints/{id}", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> SendTestAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/webhook_endpoints/{id}/send_test", cancellationToken: cancellationToken);
 }
 
 public sealed class SuppressionsResource
@@ -256,6 +315,9 @@ public sealed class SuppressionsResource
 
     public Task<JsonElement> DeleteAsync(string id, CancellationToken cancellationToken = default) =>
         _client.SendAsync(HttpMethod.Delete, $"/api/v1/suppressions/{id}", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> BulkDeleteAsync(object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, _client.Team("/suppressions/bulk_delete"), body, cancellationToken: cancellationToken);
 }
 
 public sealed class TemplatesResource
@@ -301,4 +363,195 @@ public sealed class FirewallResource
 
     public Task<JsonElement> DeleteEntryAsync(string id, CancellationToken cancellationToken = default) =>
         _client.SendAsync(HttpMethod.Delete, $"/api/v1/firewall_entries/{id}", cancellationToken: cancellationToken);
+}
+
+public sealed class IpPoolsResource
+{
+    readonly Client _client;
+    internal IpPoolsResource(Client client) => _client = client;
+
+    public Task<JsonElement> ListAsync(string? classification = null, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, Client.WithQuery(_client.Team("/ip_pools"), ("classification", classification)), cancellationToken: cancellationToken);
+
+    public Task<JsonElement> GetAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, $"/api/v1/ip_pools/{id}", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> CreateAsync(object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, _client.Team("/ip_pools"), body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> UpdateAsync(string id, object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Patch, $"/api/v1/ip_pools/{id}", body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> DeleteAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Delete, $"/api/v1/ip_pools/{id}", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> AddIpAsync(string id, object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/ip_pools/{id}/add_ip", body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> RemoveIpAsync(string id, object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/ip_pools/{id}/remove_ip", body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> AttachAsync(string id, object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/ip_pools/{id}/attach", body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> DetachAsync(string id, object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/ip_pools/{id}/detach", body, cancellationToken: cancellationToken);
+}
+
+public sealed class OutboundMessagesResource
+{
+    readonly Client _client;
+    internal OutboundMessagesResource(Client client) => _client = client;
+
+    public Task<JsonElement> ListAsync(
+        string? q = null,
+        string? before = null,
+        int? limit = null,
+        CancellationToken cancellationToken = default) =>
+        _client.SendAsync(
+            HttpMethod.Get,
+            Client.WithQuery(_client.Team("/outbound_messages"), ("q", q), ("before", before), ("limit", limit)),
+            cancellationToken: cancellationToken);
+
+    public Task<JsonElement> GetAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, $"/api/v1/outbound_messages/{id}", cancellationToken: cancellationToken);
+
+    public Task<string> RawAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendTextAsync(HttpMethod.Get, $"/api/v1/outbound_messages/{id}/raw", cancellationToken);
+
+    public Task<byte[]> DownloadAttachmentAsync(string id, int index, CancellationToken cancellationToken = default) =>
+        _client.SendBytesAsync(HttpMethod.Get, $"/api/v1/outbound_messages/{id}/attachments/{index}", cancellationToken);
+}
+
+public sealed class OutboundRetentionResource
+{
+    readonly Client _client;
+    internal OutboundRetentionResource(Client client) => _client = client;
+
+    public Task<JsonElement> GetAsync(CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, _client.Team("/outbound_retention"), cancellationToken: cancellationToken);
+
+    public Task<JsonElement> UpdateAsync(object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Patch, _client.Team("/outbound_retention"), body, cancellationToken: cancellationToken);
+}
+
+public sealed class DkimSigningResource
+{
+    readonly Client _client;
+    internal DkimSigningResource(Client client) => _client = client;
+
+    public Task<JsonElement> GetAsync(CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, _client.Team("/dkim_signing"), cancellationToken: cancellationToken);
+
+    public Task<JsonElement> UpdateAsync(object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Patch, _client.Team("/dkim_signing"), body, cancellationToken: cancellationToken);
+}
+
+public sealed class RecipientsResource
+{
+    readonly Client _client;
+    internal RecipientsResource(Client client) => _client = client;
+
+    public Task<JsonElement> GetAsync(string email, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(email);
+        return _client.SendAsync(HttpMethod.Get, Client.WithQuery(_client.Team("/recipients"), ("email", email)), cancellationToken: cancellationToken);
+    }
+}
+
+public sealed class AnalyticsResource
+{
+    readonly Client _client;
+    internal AnalyticsResource(Client client) => _client = client;
+
+    public Task<JsonElement> GetAsync(
+        string? since = null,
+        string? until = null,
+        string? dimension = null,
+        int? minProcessed = null,
+        bool? compare = null,
+        string? compareSince = null,
+        string? compareUntil = null,
+        CancellationToken cancellationToken = default) =>
+        _client.SendAsync(
+            HttpMethod.Get,
+            Client.WithQuery(
+                _client.Team("/analytics"),
+                ("since", since),
+                ("until", until),
+                ("dimension", dimension),
+                ("min_processed", minProcessed),
+                ("compare", compare),
+                ("compare_since", compareSince),
+                ("compare_until", compareUntil)),
+            cancellationToken: cancellationToken);
+}
+
+public sealed class StatusResource
+{
+    readonly Client _client;
+    internal StatusResource(Client client) => _client = client;
+
+    public Task<JsonElement> GetAsync(CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, _client.Team("/status"), cancellationToken: cancellationToken);
+}
+
+public sealed class PlannedSendsResource
+{
+    readonly Client _client;
+    internal PlannedSendsResource(Client client) => _client = client;
+
+    public Task<JsonElement> ListAsync(CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, _client.Team("/planned_sends"), cancellationToken: cancellationToken);
+
+    public Task<JsonElement> GetAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, $"/api/v1/planned_sends/{id}", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> CreateAsync(object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, _client.Team("/planned_sends"), body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> CancelAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Delete, $"/api/v1/planned_sends/{id}", cancellationToken: cancellationToken);
+}
+
+public sealed class SupportTicketsResource
+{
+    readonly Client _client;
+    internal SupportTicketsResource(Client client) => _client = client;
+
+    public Task<JsonElement> ListAsync(bool? all = null, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, Client.WithQuery(_client.Team("/support_tickets"), ("all", all)), cancellationToken: cancellationToken);
+
+    public Task<JsonElement> GetAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, $"/api/v1/support_tickets/{id}", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> CreateAsync(object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, _client.Team("/support_tickets"), body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> ReplyAsync(string id, object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/support_tickets/{id}/reply", body, cancellationToken: cancellationToken);
+}
+
+public sealed class ShieldSitesResource
+{
+    readonly Client _client;
+    internal ShieldSitesResource(Client client) => _client = client;
+
+    public Task<JsonElement> ListAsync(CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, _client.Team("/shield_sites"), cancellationToken: cancellationToken);
+
+    public Task<JsonElement> GetAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Get, $"/api/v1/shield_sites/{id}", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> CreateAsync(object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, _client.Team("/shield_sites"), body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> UpdateAsync(string id, object body, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Patch, $"/api/v1/shield_sites/{id}", body, cancellationToken: cancellationToken);
+
+    public Task<JsonElement> RotateSecretAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Post, $"/api/v1/shield_sites/{id}/rotate_secret", cancellationToken: cancellationToken);
+
+    public Task<JsonElement> DeleteAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.SendAsync(HttpMethod.Delete, $"/api/v1/shield_sites/{id}", cancellationToken: cancellationToken);
 }

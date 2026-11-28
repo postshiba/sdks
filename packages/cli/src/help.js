@@ -19,6 +19,12 @@ export function formatHelp(topic) {
     lines.push(`  ${actionUsage(row)}`);
   }
   lines.push("", "Pass --data JSON, --data @file.json, or --data - for writes.");
+  if (rows.some((row) => row.query.length)) {
+    lines.push("Action flags such as --limit VALUE go on the query string. Bracketed flags are optional.");
+  }
+  if (rows.some((row) => row.cluster)) {
+    lines.push("--cluster ID (or POSTSHIBA_CLUSTER_ID) sets X-Capsule-Cluster-Id.");
+  }
   return lines.join("\n");
 }
 
@@ -49,7 +55,8 @@ function generalHelp() {
     "Options:",
     "  --json                Print API JSON. Never prompt.",
     "  --no-input            Plain mode. Never prompt.",
-    "  --yes                 Skip confirm for delete, suspend, release, unassign",
+    "  --yes                 Skip confirm for delete, suspend, release, unassign, cancel,",
+    "                        rotate-secret, flush-queue, remove-ip, detach, bulk-delete",
     "  --api-key KEY         API key (POSTSHIBA_API_KEY)",
     "  --team ID             Team id (POSTSHIBA_TEAM_ID)",
     "  --base-url URL        API base URL (POSTSHIBA_BASE_URL)",

@@ -47,6 +47,12 @@ defmodule PostShiba do
     ]
 
     req_opts =
+      case query_params(Keyword.get(opts, :query, [])) do
+        [] -> req_opts
+        params -> Keyword.put(req_opts, :params, params)
+      end
+
+    req_opts =
       case Keyword.get(opts, :body) do
         nil -> req_opts
         body -> Keyword.merge(req_opts, json: body)
@@ -69,6 +75,12 @@ defmodule PostShiba do
       {:error, exception} ->
         raise exception
     end
+  end
+
+  defp query_params(query) do
+    query
+    |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+    |> Enum.map(fn {key, value} -> {to_string(key), to_string(value)} end)
   end
 
   defp normalize_base_url(nil), do: @default_base_url
@@ -141,6 +153,25 @@ defmodule PostShiba do
       path = "/api/v1/teams/#{PostShiba.require_team_id(client)}/clusters/#{cluster_id}/sends"
       PostShiba.request(client, :post, path, body: payload, headers: headers)
     end
+
+    def send_bulk(client, body, opts \\ []) do
+      headers =
+        case Keyword.get(opts, :cluster_id) do
+          nil -> []
+          "" -> []
+          id -> [{"X-Capsule-Cluster-Id", to_string(id)}]
+        end
+
+      PostShiba.request(client, :post, "/api/v1/emails/bulk", body: body, headers: headers)
+    end
+
+    def list_bulk(client, opts \\ []) do
+      PostShiba.request(client, :get, "/api/v1/emails/bulk",
+        query: Keyword.take(opts, [:reference])
+      )
+    end
+
+    def get_bulk(client, id), do: PostShiba.request(client, :get, "/api/v1/emails/bulk/#{id}")
   end
 
   defmodule Clusters do
@@ -158,7 +189,9 @@ defmodule PostShiba do
       PostShiba.request(
         client,
         :post,
-        "/api/v1/teams/#{PostShiba.require_team_id(client)}/clusters", body: body)
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/clusters",
+        body: body
+      )
     end
 
     def update(client, id, body) do
@@ -181,6 +214,14 @@ defmodule PostShiba do
 
     def cancel_boost(client, id) do
       PostShiba.request(client, :post, "/api/v1/clusters/#{id}/cancel_boost")
+    end
+
+    def reactivate(client, id) do
+      PostShiba.request(client, :post, "/api/v1/clusters/#{id}/reactivate")
+    end
+
+    def set_auto_boost(client, id, body) do
+      PostShiba.request(client, :patch, "/api/v1/clusters/#{id}/auto_boost", body: body)
     end
   end
 
@@ -237,6 +278,59 @@ defmodule PostShiba do
         body: body
       )
     end
+
+    def warmup(client, body) do
+      PostShiba.request(
+        client,
+        :post,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/network/warmup",
+        body: body
+      )
+    end
+  end
+
+  defmodule IpPools do
+    def list(client, opts \\ []) do
+      PostShiba.request(
+        client,
+        :get,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/ip_pools",
+        query: Keyword.take(opts, [:classification])
+      )
+    end
+
+    def get(client, id), do: PostShiba.request(client, :get, "/api/v1/ip_pools/#{id}")
+
+    def create(client, body) do
+      PostShiba.request(
+        client,
+        :post,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/ip_pools",
+        body: body
+      )
+    end
+
+    def update(client, id, body) do
+      PostShiba.request(client, :patch, "/api/v1/ip_pools/#{id}", body: body)
+    end
+
+    def delete(client, id), do: PostShiba.request(client, :delete, "/api/v1/ip_pools/#{id}")
+
+    def add_ip(client, id, body) do
+      PostShiba.request(client, :post, "/api/v1/ip_pools/#{id}/add_ip", body: body)
+    end
+
+    def remove_ip(client, id, body) do
+      PostShiba.request(client, :post, "/api/v1/ip_pools/#{id}/remove_ip", body: body)
+    end
+
+    def attach(client, id, body) do
+      PostShiba.request(client, :post, "/api/v1/ip_pools/#{id}/attach", body: body)
+    end
+
+    def detach(client, id, body) do
+      PostShiba.request(client, :post, "/api/v1/ip_pools/#{id}/detach", body: body)
+    end
   end
 
   defmodule SendingDomains do
@@ -285,6 +379,24 @@ defmodule PostShiba do
 
     def delete(client, id),
       do: PostShiba.request(client, :delete, "/api/v1/sending_domains/#{id}")
+
+    def flush_queue(client, id) do
+      PostShiba.request(client, :post, "/api/v1/sending_domains/#{id}/flush_queue")
+    end
+
+    def move(client, id, body) do
+      PostShiba.request(client, :post, "/api/v1/sending_domains/#{id}/move", body: body)
+    end
+
+    def can_i_send_this(client, id) do
+      PostShiba.request(client, :post, "/api/v1/sending_domains/#{id}/can_i_send_this")
+    end
+
+    def can_i_send_this_result(client, id, token) do
+      PostShiba.request(client, :get, "/api/v1/sending_domains/#{id}/can_i_send_this",
+        query: [token: token]
+      )
+    end
   end
 
   defmodule Tenants do
@@ -302,10 +414,19 @@ defmodule PostShiba do
       PostShiba.request(
         client,
         :post,
-        "/api/v1/teams/#{PostShiba.require_team_id(client)}/tenants", body: body)
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/tenants",
+        body: body
+      )
     end
 
     def delete(client, id), do: PostShiba.request(client, :delete, "/api/v1/tenants/#{id}")
+
+    def update(client, id, body) do
+      PostShiba.request(client, :patch, "/api/v1/tenants/#{id}", body: body)
+    end
+
+    def suspend(client, id), do: PostShiba.request(client, :post, "/api/v1/tenants/#{id}/suspend")
+    def resume(client, id), do: PostShiba.request(client, :post, "/api/v1/tenants/#{id}/resume")
   end
 
   defmodule Inboxes do
@@ -323,11 +444,17 @@ defmodule PostShiba do
       PostShiba.request(
         client,
         :post,
-        "/api/v1/teams/#{PostShiba.require_team_id(client)}/inboxes", body: body)
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/inboxes",
+        body: body
+      )
     end
 
     def verify(client, id), do: PostShiba.request(client, :post, "/api/v1/inboxes/#{id}/verify")
     def delete(client, id), do: PostShiba.request(client, :delete, "/api/v1/inboxes/#{id}")
+
+    def update(client, id, body) do
+      PostShiba.request(client, :patch, "/api/v1/inboxes/#{id}", body: body)
+    end
   end
 
   defmodule Messages do
@@ -386,6 +513,14 @@ defmodule PostShiba do
         "/api/v1/teams/#{PostShiba.require_team_id(client)}/clusters/#{cluster_id}/smtp_credentials/#{id}"
       )
     end
+
+    def enable(client, cluster_id, id) do
+      PostShiba.request(
+        client,
+        :post,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/clusters/#{cluster_id}/smtp_credentials/#{id}/enable"
+      )
+    end
   end
 
   defmodule Webhooks do
@@ -412,7 +547,12 @@ defmodule PostShiba do
       PostShiba.request(client, :patch, "/api/v1/webhook_endpoints/#{id}", body: body)
     end
 
-    def delete(client, id), do: PostShiba.request(client, :delete, "/api/v1/webhook_endpoints/#{id}")
+    def delete(client, id),
+      do: PostShiba.request(client, :delete, "/api/v1/webhook_endpoints/#{id}")
+
+    def send_test(client, id) do
+      PostShiba.request(client, :post, "/api/v1/webhook_endpoints/#{id}/send_test")
+    end
 
     def verify(raw_body, timestamp, signature, secret) do
       given = signature |> to_string() |> String.replace_prefix("sha256=", "")
@@ -494,6 +634,15 @@ defmodule PostShiba do
     end
 
     def delete(client, id), do: PostShiba.request(client, :delete, "/api/v1/suppressions/#{id}")
+
+    def bulk_delete(client, body) do
+      PostShiba.request(
+        client,
+        :post,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/suppressions/bulk_delete",
+        body: body
+      )
+    end
   end
 
   defmodule Firewall do
@@ -509,7 +658,9 @@ defmodule PostShiba do
       PostShiba.request(
         client,
         :patch,
-        "/api/v1/teams/#{PostShiba.require_team_id(client)}/firewall", body: body)
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/firewall",
+        body: body
+      )
     end
 
     def add_entry(client, body) do
@@ -524,5 +675,191 @@ defmodule PostShiba do
     def delete_entry(client, id) do
       PostShiba.request(client, :delete, "/api/v1/firewall_entries/#{id}")
     end
+  end
+
+  defmodule OutboundMessages do
+    def list(client, opts \\ []) do
+      PostShiba.request(
+        client,
+        :get,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/outbound_messages",
+        query: Keyword.take(opts, [:q, :before, :limit])
+      )
+    end
+
+    def get(client, id), do: PostShiba.request(client, :get, "/api/v1/outbound_messages/#{id}")
+
+    def raw(client, id) do
+      PostShiba.request(client, :get, "/api/v1/outbound_messages/#{id}/raw", binary: true)
+    end
+
+    def download_attachment(client, id, index) do
+      PostShiba.request(
+        client,
+        :get,
+        "/api/v1/outbound_messages/#{id}/attachments/#{index}",
+        binary: true
+      )
+    end
+  end
+
+  defmodule OutboundRetention do
+    def get(client) do
+      PostShiba.request(
+        client,
+        :get,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/outbound_retention"
+      )
+    end
+
+    def update(client, body) do
+      PostShiba.request(
+        client,
+        :patch,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/outbound_retention",
+        body: body
+      )
+    end
+  end
+
+  defmodule DkimSigning do
+    def get(client) do
+      PostShiba.request(
+        client,
+        :get,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/dkim_signing"
+      )
+    end
+
+    def update(client, body) do
+      PostShiba.request(
+        client,
+        :patch,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/dkim_signing",
+        body: body
+      )
+    end
+  end
+
+  defmodule Recipients do
+    def get(client, email) do
+      PostShiba.request(
+        client,
+        :get,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/recipients",
+        query: [email: email]
+      )
+    end
+  end
+
+  defmodule Analytics do
+    @query_keys [
+      :since,
+      :until,
+      :dimension,
+      :min_processed,
+      :compare,
+      :compare_since,
+      :compare_until
+    ]
+
+    def get(client, opts \\ []) do
+      PostShiba.request(
+        client,
+        :get,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/analytics",
+        query: Keyword.take(opts, @query_keys)
+      )
+    end
+  end
+
+  defmodule Status do
+    def get(client) do
+      PostShiba.request(
+        client,
+        :get,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/status"
+      )
+    end
+  end
+
+  defmodule PlannedSends do
+    def list(client) do
+      PostShiba.request(
+        client,
+        :get,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/planned_sends"
+      )
+    end
+
+    def get(client, id), do: PostShiba.request(client, :get, "/api/v1/planned_sends/#{id}")
+
+    def create(client, body) do
+      PostShiba.request(
+        client,
+        :post,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/planned_sends",
+        body: body
+      )
+    end
+
+    def cancel(client, id), do: PostShiba.request(client, :delete, "/api/v1/planned_sends/#{id}")
+  end
+
+  defmodule SupportTickets do
+    def list(client, opts \\ []) do
+      PostShiba.request(
+        client,
+        :get,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/support_tickets",
+        query: Keyword.take(opts, [:all])
+      )
+    end
+
+    def get(client, id), do: PostShiba.request(client, :get, "/api/v1/support_tickets/#{id}")
+
+    def create(client, body) do
+      PostShiba.request(
+        client,
+        :post,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/support_tickets",
+        body: body
+      )
+    end
+
+    def reply(client, id, body) do
+      PostShiba.request(client, :post, "/api/v1/support_tickets/#{id}/reply", body: body)
+    end
+  end
+
+  defmodule ShieldSites do
+    def list(client) do
+      PostShiba.request(
+        client,
+        :get,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/shield_sites"
+      )
+    end
+
+    def get(client, id), do: PostShiba.request(client, :get, "/api/v1/shield_sites/#{id}")
+
+    def create(client, body) do
+      PostShiba.request(
+        client,
+        :post,
+        "/api/v1/teams/#{PostShiba.require_team_id(client)}/shield_sites",
+        body: body
+      )
+    end
+
+    def update(client, id, body) do
+      PostShiba.request(client, :patch, "/api/v1/shield_sites/#{id}", body: body)
+    end
+
+    def rotate_secret(client, id) do
+      PostShiba.request(client, :post, "/api/v1/shield_sites/#{id}/rotate_secret")
+    end
+
+    def delete(client, id), do: PostShiba.request(client, :delete, "/api/v1/shield_sites/#{id}")
   end
 end

@@ -1,0 +1,9 @@
+{
+  "id": "PlAnSd",
+  "name": "Launch",
+  "cluster_id": "NmQpXr",
+  "volume_per_hour": 500,
+  "scheduled_for": "2026-09-21T09:00:00.000Z",
+  "status": "planned",
+  "assessment": "covered"
+}

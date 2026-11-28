@@ -33,6 +33,11 @@ class Webhooks
         return $this->client->request('DELETE', '/api/v1/webhook_endpoints/'.$id);
     }
 
+    public function sendTest(string $id): mixed
+    {
+        return $this->client->request('POST', '/api/v1/webhook_endpoints/'.$id.'/send_test');
+    }
+
     public static function verify(string $secret, string $timestamp, string $rawBody, string $signature): bool
     {
         if (str_starts_with($signature, 'sha256=')) {

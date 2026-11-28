@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 Adds the rest of the API catalog: bulk send (`emails.sendBulk`, `listBulk`, `getBulk`), IP pools, outbound messages and retention, DKIM signing, recipients, analytics, status, planned sends, support tickets, ShieldShiba sites, and new actions on clusters, network, sending domains, tenants, inboxes, SMTP credentials, webhooks, and suppressions. List methods take only the query options you set.
 

@@ -9,7 +9,7 @@
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="PostShiba" Version="0.1.0" />
+  <PackageReference Include="PostShiba" Version="0.2.0" />
 </ItemGroup>
 ```
 

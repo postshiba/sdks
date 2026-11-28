@@ -6,7 +6,7 @@
     <RootNamespace>PostShiba</RootNamespace>
     <AssemblyName>PostShiba</AssemblyName>
     <PackageId>PostShiba</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>PostShiba</Authors>
     <Description>PostShiba API client</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

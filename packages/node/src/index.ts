@@ -17,6 +17,37 @@ export type ClusterSendOptions = {
   sandbox?: boolean;
 };
 
+export type QueryValue = string | number | boolean | null | undefined;
+export type Query = Record<string, QueryValue>;
+
+export type BulkListOptions = {
+  reference?: string;
+};
+
+export type IpPoolListOptions = {
+  classification?: string;
+};
+
+export type OutboundMessageListOptions = {
+  q?: string;
+  before?: string;
+  limit?: number;
+};
+
+export type AnalyticsOptions = {
+  since?: string;
+  until?: string;
+  dimension?: string;
+  minProcessed?: number;
+  compare?: boolean;
+  compareSince?: string;
+  compareUntil?: string;
+};
+
+export type SupportTicketListOptions = {
+  all?: boolean;
+};
+
 export class PostShibaError extends Error {
   readonly error: string;
   readonly field: string | null;
@@ -36,6 +67,25 @@ function parseJson(text: string): unknown {
   } catch {
     return text;
   }
+}
+
+function queryString(query: Query | undefined): string {
+  if (!query) return "";
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null) continue;
+    params.append(key, String(value));
+  }
+  const encoded = params.toString();
+  return encoded ? `?${encoded}` : "";
+}
+
+function clusterHeaders(options: SendOptions): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (options.clusterId !== undefined && options.clusterId !== null && options.clusterId !== "") {
+    headers["X-Capsule-Cluster-Id"] = String(options.clusterId);
+  }
+  return headers;
 }
 
 function asErrorPayload(value: unknown): { error?: string; field?: string; message?: string } {
@@ -64,9 +114,17 @@ export class PostShiba {
   private async request(
     method: string,
     path: string,
-    opts: { body?: unknown; headers?: Record<string, string>; binary?: boolean; team?: boolean } = {},
+    opts: {
+      body?: unknown;
+      headers?: Record<string, string>;
+      binary?: boolean;
+      text?: boolean;
+      team?: boolean;
+      query?: Query;
+    } = {},
   ): Promise<unknown> {
-    const resolved = opts.team ? `/api/v1/teams/${this.requireTeamId()}${path}` : path;
+    const base = opts.team ? `/api/v1/teams/${this.requireTeamId()}${path}` : path;
+    const resolved = `${base}${queryString(opts.query)}`;
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.apiKey}`,
       Accept: "application/json",
@@ -90,6 +148,7 @@ export class PostShiba {
     }
 
     if (opts.binary) return res.arrayBuffer();
+    if (opts.text) return res.text();
     return parseJson(await res.text());
   }
 
@@ -98,13 +157,12 @@ export class PostShiba {
   };
 
   readonly emails = {
-    send: (body: Json, options: SendOptions = {}) => {
-      const headers: Record<string, string> = {};
-      if (options.clusterId !== undefined && options.clusterId !== null && options.clusterId !== "") {
-        headers["X-Capsule-Cluster-Id"] = String(options.clusterId);
-      }
-      return this.request("POST", "/api/v1/emails", { body, headers });
-    },
+    send: (body: Json, options: SendOptions = {}) =>
+      this.request("POST", "/api/v1/emails", { body, headers: clusterHeaders(options) }),
+    sendBulk: (body: Json, options: SendOptions = {}) =>
+      this.request("POST", "/api/v1/emails/bulk", { body, headers: clusterHeaders(options) }),
+    listBulk: (options: BulkListOptions = {}) => this.request("GET", "/api/v1/emails/bulk", { query: options }),
+    getBulk: (id: Id) => this.request("GET", `/api/v1/emails/bulk/${id}`),
     sendOnCluster: (clusterId: Id, body: Json, options: ClusterSendOptions = {}) => {
       const payload = options.sandbox ? { ...body, sandbox: true } : body;
       const headers: Record<string, string> = {};
@@ -124,6 +182,8 @@ export class PostShiba {
     boost: (id: Id, body: Json) => this.request("POST", `/api/v1/clusters/${id}/boost`, { body }),
     extendBoost: (id: Id, body: Json) => this.request("POST", `/api/v1/clusters/${id}/extend_boost`, { body }),
     cancelBoost: (id: Id) => this.request("POST", `/api/v1/clusters/${id}/cancel_boost`),
+    reactivate: (id: Id) => this.request("POST", `/api/v1/clusters/${id}/reactivate`),
+    setAutoBoost: (id: Id, body: Json) => this.request("PATCH", `/api/v1/clusters/${id}/auto_boost`, { body }),
   };
 
   readonly network = {
@@ -133,6 +193,19 @@ export class PostShiba {
     unassign: (body: Json) => this.request("POST", "/network/unassign", { body, team: true }),
     switch: (body: Json) => this.request("POST", "/network/switch", { body, team: true }),
     release: (body: Json) => this.request("POST", "/network/release", { body, team: true }),
+    warmup: (body: Json) => this.request("POST", "/network/warmup", { body, team: true }),
+  };
+
+  readonly ipPools = {
+    list: (options: IpPoolListOptions = {}) => this.request("GET", "/ip_pools", { team: true, query: options }),
+    get: (id: Id) => this.request("GET", `/api/v1/ip_pools/${id}`),
+    create: (body: Json) => this.request("POST", "/ip_pools", { body, team: true }),
+    update: (id: Id, body: Json) => this.request("PATCH", `/api/v1/ip_pools/${id}`, { body }),
+    delete: (id: Id) => this.request("DELETE", `/api/v1/ip_pools/${id}`),
+    addIp: (id: Id, body: Json) => this.request("POST", `/api/v1/ip_pools/${id}/add_ip`, { body }),
+    removeIp: (id: Id, body: Json) => this.request("POST", `/api/v1/ip_pools/${id}/remove_ip`, { body }),
+    attach: (id: Id, body: Json) => this.request("POST", `/api/v1/ip_pools/${id}/attach`, { body }),
+    detach: (id: Id, body: Json) => this.request("POST", `/api/v1/ip_pools/${id}/detach`, { body }),
   };
 
   readonly sendingDomains = {
@@ -146,12 +219,22 @@ export class PostShiba {
     resume: (id: Id) => this.request("POST", `/api/v1/sending_domains/${id}/resume`),
     makePrimary: (id: Id) => this.request("POST", `/api/v1/sending_domains/${id}/make_primary`),
     delete: (id: Id) => this.request("DELETE", `/api/v1/sending_domains/${id}`),
+    flushQueue: (id: Id) => this.request("POST", `/api/v1/sending_domains/${id}/flush_queue`),
+    move: (id: Id, body: Json) => this.request("POST", `/api/v1/sending_domains/${id}/move`, { body }),
+    canISendThis: (id: Id) => this.request("POST", `/api/v1/sending_domains/${id}/can_i_send_this`),
+    canISendThisResult: (id: Id, token: string) => {
+      if (!token) return Promise.reject(new Error("token is required"));
+      return this.request("GET", `/api/v1/sending_domains/${id}/can_i_send_this`, { query: { token } });
+    },
   };
 
   readonly tenants = {
     list: () => this.request("GET", "/tenants", { team: true }),
     get: (id: Id) => this.request("GET", `/api/v1/tenants/${id}`),
     create: (body: Json) => this.request("POST", "/tenants", { body, team: true }),
+    update: (id: Id, body: Json) => this.request("PATCH", `/api/v1/tenants/${id}`, { body }),
+    suspend: (id: Id) => this.request("POST", `/api/v1/tenants/${id}/suspend`),
+    resume: (id: Id) => this.request("POST", `/api/v1/tenants/${id}/resume`),
     delete: (id: Id) => this.request("DELETE", `/api/v1/tenants/${id}`),
   };
 
@@ -159,6 +242,7 @@ export class PostShiba {
     list: () => this.request("GET", "/inboxes", { team: true }),
     get: (id: Id) => this.request("GET", `/api/v1/inboxes/${id}`),
     create: (body: Json) => this.request("POST", "/inboxes", { body, team: true }),
+    update: (id: Id, body: Json) => this.request("PATCH", `/api/v1/inboxes/${id}`, { body }),
     verify: (id: Id) => this.request("POST", `/api/v1/inboxes/${id}/verify`),
     delete: (id: Id) => this.request("DELETE", `/api/v1/inboxes/${id}`),
   };
@@ -168,6 +252,76 @@ export class PostShiba {
     get: (inboxId: Id, id: Id) => this.request("GET", `/api/v1/inboxes/${inboxId}/inbound_messages/${id}`),
     downloadAttachment: (inboxId: Id, id: Id, index: number) =>
       this.request("GET", `/api/v1/inboxes/${inboxId}/inbound_messages/${id}/attachments/${index}`, { binary: true }),
+  };
+
+  readonly outboundMessages = {
+    list: (options: OutboundMessageListOptions = {}) =>
+      this.request("GET", "/outbound_messages", { team: true, query: options }),
+    get: (id: Id) => this.request("GET", `/api/v1/outbound_messages/${id}`),
+    raw: (id: Id) => this.request("GET", `/api/v1/outbound_messages/${id}/raw`, { text: true }) as Promise<string>,
+    downloadAttachment: (id: Id, index: number) =>
+      this.request("GET", `/api/v1/outbound_messages/${id}/attachments/${index}`, { binary: true }),
+  };
+
+  readonly outboundRetention = {
+    get: () => this.request("GET", "/outbound_retention", { team: true }),
+    update: (body: Json) => this.request("PATCH", "/outbound_retention", { body, team: true }),
+  };
+
+  readonly dkimSigning = {
+    get: () => this.request("GET", "/dkim_signing", { team: true }),
+    update: (body: Json) => this.request("PATCH", "/dkim_signing", { body, team: true }),
+  };
+
+  readonly recipients = {
+    get: (email: string) => {
+      if (!email) return Promise.reject(new Error("email is required"));
+      return this.request("GET", "/recipients", { team: true, query: { email } });
+    },
+  };
+
+  readonly analytics = {
+    get: (options: AnalyticsOptions = {}) =>
+      this.request("GET", "/analytics", {
+        team: true,
+        query: {
+          since: options.since,
+          until: options.until,
+          dimension: options.dimension,
+          min_processed: options.minProcessed,
+          compare: options.compare,
+          compare_since: options.compareSince,
+          compare_until: options.compareUntil,
+        },
+      }),
+  };
+
+  readonly status = {
+    get: () => this.request("GET", "/status", { team: true }),
+  };
+
+  readonly plannedSends = {
+    list: () => this.request("GET", "/planned_sends", { team: true }),
+    get: (id: Id) => this.request("GET", `/api/v1/planned_sends/${id}`),
+    create: (body: Json) => this.request("POST", "/planned_sends", { body, team: true }),
+    cancel: (id: Id) => this.request("DELETE", `/api/v1/planned_sends/${id}`),
+  };
+
+  readonly supportTickets = {
+    list: (options: SupportTicketListOptions = {}) =>
+      this.request("GET", "/support_tickets", { team: true, query: options }),
+    get: (id: Id) => this.request("GET", `/api/v1/support_tickets/${id}`),
+    create: (body: Json) => this.request("POST", "/support_tickets", { body, team: true }),
+    reply: (id: Id, body: Json) => this.request("POST", `/api/v1/support_tickets/${id}/reply`, { body }),
+  };
+
+  readonly shieldSites = {
+    list: () => this.request("GET", "/shield_sites", { team: true }),
+    get: (id: Id) => this.request("GET", `/api/v1/shield_sites/${id}`),
+    create: (body: Json) => this.request("POST", "/shield_sites", { body, team: true }),
+    update: (id: Id, body: Json) => this.request("PATCH", `/api/v1/shield_sites/${id}`, { body }),
+    rotateSecret: (id: Id) => this.request("POST", `/api/v1/shield_sites/${id}/rotate_secret`),
+    delete: (id: Id) => this.request("DELETE", `/api/v1/shield_sites/${id}`),
   };
 
   readonly events = {
@@ -181,6 +335,8 @@ export class PostShiba {
       this.request("POST", `/clusters/${clusterId}/smtp_credentials`, { body, team: true }),
     delete: (clusterId: Id, id: Id) =>
       this.request("DELETE", `/clusters/${clusterId}/smtp_credentials/${id}`, { team: true }),
+    enable: (clusterId: Id, id: Id) =>
+      this.request("POST", `/clusters/${clusterId}/smtp_credentials/${id}/enable`, { team: true }),
   };
 
   readonly webhooks = {
@@ -189,6 +345,7 @@ export class PostShiba {
     create: (body: Json) => this.request("POST", "/webhook_endpoints", { body, team: true }),
     update: (id: Id, body: Json) => this.request("PATCH", `/api/v1/webhook_endpoints/${id}`, { body }),
     delete: (id: Id) => this.request("DELETE", `/api/v1/webhook_endpoints/${id}`),
+    sendTest: (id: Id) => this.request("POST", `/api/v1/webhook_endpoints/${id}/send_test`),
     verify: (rawBody: string, timestamp: string, signature: string, secret: string) =>
       verifySignature(rawBody, timestamp, signature, secret),
   };
@@ -207,6 +364,7 @@ export class PostShiba {
     list: () => this.request("GET", "/suppressions", { team: true }),
     create: (body: Json) => this.request("POST", "/suppressions", { body, team: true }),
     import: (body: Json) => this.request("POST", "/suppressions/import", { body, team: true }),
+    bulkDelete: (body: Json) => this.request("POST", "/suppressions/bulk_delete", { body, team: true }),
     delete: (id: Id) => this.request("DELETE", `/api/v1/suppressions/${id}`),
   };
 

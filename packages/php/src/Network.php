@@ -37,4 +37,9 @@ class Network
     {
         return $this->client->request('POST', '/api/v1/teams/'.$this->client->teamId().'/network/release', $params);
     }
+
+    public function warmup(array $params): mixed
+    {
+        return $this->client->request('POST', '/api/v1/teams/'.$this->client->teamId().'/network/warmup', $params);
+    }
 }

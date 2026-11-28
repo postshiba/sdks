@@ -1,0 +1,34 @@
+{
+  "status": "ready",
+  "report": {
+    "subject": "Can I Send This check for mail.example.com",
+    "from": "hello@mail.example.com",
+    "score": {
+      "pass": 8,
+      "total": 10
+    },
+    "checks": [
+      {
+        "id": "spf",
+        "kind": "pass",
+        "detail": "SPF aligned"
+      }
+    ],
+    "spf": {
+      "kind": "pass",
+      "detail": "aligned"
+    },
+    "dkim": {
+      "kind": "pass",
+      "detail": "valid"
+    },
+    "dmarc": {
+      "kind": "none",
+      "detail": ""
+    },
+    "spamassassin": {
+      "score": 1.2
+    },
+    "report_url": "https://canisendthis.com/tok_cist"
+  }
+}

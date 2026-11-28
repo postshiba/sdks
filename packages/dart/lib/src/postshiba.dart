@@ -91,6 +91,16 @@ class PostShiba {
   late final templates = Templates(this);
   late final suppressions = Suppressions(this);
   late final firewall = Firewall(this);
+  late final ipPools = IpPools(this);
+  late final outboundMessages = OutboundMessages(this);
+  late final outboundRetention = OutboundRetention(this);
+  late final dkimSigning = DkimSigning(this);
+  late final recipients = Recipients(this);
+  late final analytics = Analytics(this);
+  late final status = Status(this);
+  late final plannedSends = PlannedSends(this);
+  late final supportTickets = SupportTickets(this);
+  late final shieldSites = ShieldSites(this);
 
   static String _trimSlash(String url) {
     if (url.endsWith('/')) {
@@ -111,9 +121,19 @@ class PostShiba {
     String path, {
     Object? body,
     Map<String, String>? headers,
+    Map<String, Object?>? query,
     bool bytes = false,
+    bool text = false,
   }) async {
-    final req = http.Request(method, Uri.parse('$baseUrl$path'));
+    var uri = Uri.parse('$baseUrl$path');
+    final params = <String, String>{
+      for (final entry in (query ?? const <String, Object?>{}).entries)
+        if (entry.value != null) entry.key: '${entry.value}',
+    };
+    if (params.isNotEmpty) {
+      uri = uri.replace(queryParameters: params);
+    }
+    final req = http.Request(method, uri);
     req.headers['Authorization'] = 'Bearer $apiKey';
     req.headers['Accept'] = 'application/json';
     if (headers != null) {
@@ -130,6 +150,9 @@ class PostShiba {
     }
     if (bytes) {
       return response.bodyBytes;
+    }
+    if (text) {
+      return response.body;
     }
     if (response.body.isEmpty) {
       return <String, dynamic>{};
@@ -188,6 +211,32 @@ class Emails {
         if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
       },
     ));
+  }
+
+  Future<Map<String, dynamic>> sendBulk(
+    Map<String, dynamic> params, {
+    String? clusterId,
+  }) async {
+    return _map(await _client._request(
+      'POST',
+      '/api/v1/emails/bulk',
+      body: params,
+      headers: {
+        if (clusterId != null) 'X-Capsule-Cluster-Id': clusterId,
+      },
+    ));
+  }
+
+  Future<List<dynamic>> listBulk({String? reference}) async {
+    return _list(await _client._request(
+      'GET',
+      '/api/v1/emails/bulk',
+      query: {'reference': reference},
+    ));
+  }
+
+  Future<Map<String, dynamic>> getBulk(String id) async {
+    return _map(await _client._request('GET', '/api/v1/emails/bulk/$id'));
   }
 }
 
@@ -261,6 +310,23 @@ class Clusters {
       await _client._request('POST', '/api/v1/clusters/$id/cancel_boost'),
     );
   }
+
+  Future<Map<String, dynamic>> reactivate(String id) async {
+    return _map(
+      await _client._request('POST', '/api/v1/clusters/$id/reactivate'),
+    );
+  }
+
+  Future<Map<String, dynamic>> setAutoBoost(
+    String id,
+    Map<String, dynamic> params,
+  ) async {
+    return _map(await _client._request(
+      'PATCH',
+      '/api/v1/clusters/$id/auto_boost',
+      body: params,
+    ));
+  }
 }
 
 class Network {
@@ -307,6 +373,14 @@ class Network {
     return _map(await _client._request(
       'POST',
       _client._teamPath('/network/release'),
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> warmup(Map<String, dynamic> params) async {
+    return _map(await _client._request(
+      'POST',
+      _client._teamPath('/network/warmup'),
       body: params,
     ));
   }
@@ -371,12 +445,49 @@ class SendingDomains {
 
   Future<Map<String, dynamic>> makePrimary(String id) async {
     return _map(
-      await _client._request('POST', '/api/v1/sending_domains/$id/make_primary'),
+      await _client._request(
+          'POST', '/api/v1/sending_domains/$id/make_primary'),
     );
   }
 
   Future<Map<String, dynamic>> delete(String id) async {
-    return _map(await _client._request('DELETE', '/api/v1/sending_domains/$id'));
+    return _map(
+        await _client._request('DELETE', '/api/v1/sending_domains/$id'));
+  }
+
+  Future<Map<String, dynamic>> flushQueue(String id) async {
+    return _map(
+      await _client._request('POST', '/api/v1/sending_domains/$id/flush_queue'),
+    );
+  }
+
+  Future<Map<String, dynamic>> move(
+    String id,
+    Map<String, dynamic> params,
+  ) async {
+    return _map(await _client._request(
+      'POST',
+      '/api/v1/sending_domains/$id/move',
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> canISendThis(String id) async {
+    return _map(await _client._request(
+      'POST',
+      '/api/v1/sending_domains/$id/can_i_send_this',
+    ));
+  }
+
+  Future<Map<String, dynamic>> canISendThisResult(
+    String id,
+    String token,
+  ) async {
+    return _map(await _client._request(
+      'GET',
+      '/api/v1/sending_domains/$id/can_i_send_this',
+      query: {'token': token},
+    ));
   }
 }
 
@@ -402,6 +513,25 @@ class Tenants {
 
   Future<Map<String, dynamic>> delete(String id) async {
     return _map(await _client._request('DELETE', '/api/v1/tenants/$id'));
+  }
+
+  Future<Map<String, dynamic>> update(
+    String id,
+    Map<String, dynamic> params,
+  ) async {
+    return _map(await _client._request(
+      'PATCH',
+      '/api/v1/tenants/$id',
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> suspend(String id) async {
+    return _map(await _client._request('POST', '/api/v1/tenants/$id/suspend'));
+  }
+
+  Future<Map<String, dynamic>> resume(String id) async {
+    return _map(await _client._request('POST', '/api/v1/tenants/$id/resume'));
   }
 }
 
@@ -431,6 +561,17 @@ class Inboxes {
 
   Future<Map<String, dynamic>> delete(String id) async {
     return _map(await _client._request('DELETE', '/api/v1/inboxes/$id'));
+  }
+
+  Future<Map<String, dynamic>> update(
+    String id,
+    Map<String, dynamic> params,
+  ) async {
+    return _map(await _client._request(
+      'PATCH',
+      '/api/v1/inboxes/$id',
+      body: params,
+    ));
   }
 }
 
@@ -508,6 +649,13 @@ class SmtpCredentials {
       _client._teamPath('/clusters/$clusterId/smtp_credentials/$id'),
     ));
   }
+
+  Future<Map<String, dynamic>> enable(String clusterId, String id) async {
+    return _map(await _client._request(
+      'POST',
+      _client._teamPath('/clusters/$clusterId/smtp_credentials/$id/enable'),
+    ));
+  }
 }
 
 class WebhookEndpoints {
@@ -532,7 +680,8 @@ class WebhookEndpoints {
     ));
   }
 
-  Future<Map<String, dynamic>> update(String id, Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> update(
+      String id, Map<String, dynamic> params) async {
     return _map(await _client._request(
       'PATCH',
       '/api/v1/webhook_endpoints/$id',
@@ -541,7 +690,14 @@ class WebhookEndpoints {
   }
 
   Future<Map<String, dynamic>> delete(String id) async {
-    return _map(await _client._request('DELETE', '/api/v1/webhook_endpoints/$id'));
+    return _map(
+        await _client._request('DELETE', '/api/v1/webhook_endpoints/$id'));
+  }
+
+  Future<Map<String, dynamic>> sendTest(String id) async {
+    return _map(
+      await _client._request('POST', '/api/v1/webhook_endpoints/$id/send_test'),
+    );
   }
 }
 
@@ -550,7 +706,8 @@ class Templates {
   final PostShiba _client;
 
   Future<List<dynamic>> list() async {
-    return _list(await _client._request('GET', _client._teamPath('/templates')));
+    return _list(
+        await _client._request('GET', _client._teamPath('/templates')));
   }
 
   Future<Map<String, dynamic>> get(String id) async {
@@ -577,7 +734,8 @@ class Templates {
   }
 
   Future<Map<String, dynamic>> publish(String id) async {
-    return _map(await _client._request('POST', '/api/v1/templates/$id/publish'));
+    return _map(
+        await _client._request('POST', '/api/v1/templates/$id/publish'));
   }
 
   Future<Map<String, dynamic>> duplicate(String id) async {
@@ -620,6 +778,14 @@ class Suppressions {
   Future<Map<String, dynamic>> delete(String id) async {
     return _map(await _client._request('DELETE', '/api/v1/suppressions/$id'));
   }
+
+  Future<Map<String, dynamic>> bulkDelete(Map<String, dynamic> params) async {
+    return _map(await _client._request(
+      'POST',
+      _client._teamPath('/suppressions/bulk_delete'),
+      body: params,
+    ));
+  }
 }
 
 class Firewall {
@@ -647,6 +813,322 @@ class Firewall {
   }
 
   Future<Map<String, dynamic>> deleteEntry(String id) async {
-    return _map(await _client._request('DELETE', '/api/v1/firewall_entries/$id'));
+    return _map(
+        await _client._request('DELETE', '/api/v1/firewall_entries/$id'));
+  }
+}
+
+class IpPools {
+  IpPools(this._client);
+  final PostShiba _client;
+
+  Future<List<dynamic>> list({String? classification}) async {
+    return _list(await _client._request(
+      'GET',
+      _client._teamPath('/ip_pools'),
+      query: {'classification': classification},
+    ));
+  }
+
+  Future<Map<String, dynamic>> get(String id) async {
+    return _map(await _client._request('GET', '/api/v1/ip_pools/$id'));
+  }
+
+  Future<Map<String, dynamic>> create(Map<String, dynamic> params) async {
+    return _map(await _client._request(
+      'POST',
+      _client._teamPath('/ip_pools'),
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> update(
+    String id,
+    Map<String, dynamic> params,
+  ) async {
+    return _map(await _client._request(
+      'PATCH',
+      '/api/v1/ip_pools/$id',
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> delete(String id) async {
+    return _map(await _client._request('DELETE', '/api/v1/ip_pools/$id'));
+  }
+
+  Future<Map<String, dynamic>> addIp(
+    String id,
+    Map<String, dynamic> params,
+  ) async {
+    return _map(await _client._request(
+      'POST',
+      '/api/v1/ip_pools/$id/add_ip',
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> removeIp(
+    String id,
+    Map<String, dynamic> params,
+  ) async {
+    return _map(await _client._request(
+      'POST',
+      '/api/v1/ip_pools/$id/remove_ip',
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> attach(
+    String id,
+    Map<String, dynamic> params,
+  ) async {
+    return _map(await _client._request(
+      'POST',
+      '/api/v1/ip_pools/$id/attach',
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> detach(
+    String id,
+    Map<String, dynamic> params,
+  ) async {
+    return _map(await _client._request(
+      'POST',
+      '/api/v1/ip_pools/$id/detach',
+      body: params,
+    ));
+  }
+}
+
+class OutboundMessages {
+  OutboundMessages(this._client);
+  final PostShiba _client;
+
+  Future<List<dynamic>> list({String? q, String? before, int? limit}) async {
+    return _list(await _client._request(
+      'GET',
+      _client._teamPath('/outbound_messages'),
+      query: {'q': q, 'before': before, 'limit': limit},
+    ));
+  }
+
+  Future<Map<String, dynamic>> get(String id) async {
+    return _map(
+      await _client._request('GET', '/api/v1/outbound_messages/$id'),
+    );
+  }
+
+  Future<String> raw(String id) async {
+    return await _client._request(
+      'GET',
+      '/api/v1/outbound_messages/$id/raw',
+      text: true,
+    ) as String;
+  }
+
+  Future<Uint8List> downloadAttachment(String id, int index) async {
+    return await _client._request(
+      'GET',
+      '/api/v1/outbound_messages/$id/attachments/$index',
+      bytes: true,
+    ) as Uint8List;
+  }
+}
+
+class OutboundRetention {
+  OutboundRetention(this._client);
+  final PostShiba _client;
+
+  Future<Map<String, dynamic>> get() async {
+    return _map(
+      await _client._request('GET', _client._teamPath('/outbound_retention')),
+    );
+  }
+
+  Future<Map<String, dynamic>> update(Map<String, dynamic> params) async {
+    return _map(await _client._request(
+      'PATCH',
+      _client._teamPath('/outbound_retention'),
+      body: params,
+    ));
+  }
+}
+
+class DkimSigning {
+  DkimSigning(this._client);
+  final PostShiba _client;
+
+  Future<Map<String, dynamic>> get() async {
+    return _map(
+      await _client._request('GET', _client._teamPath('/dkim_signing')),
+    );
+  }
+
+  Future<Map<String, dynamic>> update(Map<String, dynamic> params) async {
+    return _map(await _client._request(
+      'PATCH',
+      _client._teamPath('/dkim_signing'),
+      body: params,
+    ));
+  }
+}
+
+class Recipients {
+  Recipients(this._client);
+  final PostShiba _client;
+
+  Future<Map<String, dynamic>> get(String email) async {
+    return _map(await _client._request(
+      'GET',
+      _client._teamPath('/recipients'),
+      query: {'email': email},
+    ));
+  }
+}
+
+class Analytics {
+  Analytics(this._client);
+  final PostShiba _client;
+
+  Future<Map<String, dynamic>> get({
+    String? since,
+    String? until,
+    String? dimension,
+    int? minProcessed,
+    bool? compare,
+    String? compareSince,
+    String? compareUntil,
+  }) async {
+    return _map(await _client._request(
+      'GET',
+      _client._teamPath('/analytics'),
+      query: {
+        'since': since,
+        'until': until,
+        'dimension': dimension,
+        'min_processed': minProcessed,
+        'compare': compare,
+        'compare_since': compareSince,
+        'compare_until': compareUntil,
+      },
+    ));
+  }
+}
+
+class Status {
+  Status(this._client);
+  final PostShiba _client;
+
+  Future<Map<String, dynamic>> get() async {
+    return _map(await _client._request('GET', _client._teamPath('/status')));
+  }
+}
+
+class PlannedSends {
+  PlannedSends(this._client);
+  final PostShiba _client;
+
+  Future<List<dynamic>> list() async {
+    return _list(
+      await _client._request('GET', _client._teamPath('/planned_sends')),
+    );
+  }
+
+  Future<Map<String, dynamic>> get(String id) async {
+    return _map(await _client._request('GET', '/api/v1/planned_sends/$id'));
+  }
+
+  Future<Map<String, dynamic>> create(Map<String, dynamic> params) async {
+    return _map(await _client._request(
+      'POST',
+      _client._teamPath('/planned_sends'),
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> cancel(String id) async {
+    return _map(await _client._request('DELETE', '/api/v1/planned_sends/$id'));
+  }
+}
+
+class SupportTickets {
+  SupportTickets(this._client);
+  final PostShiba _client;
+
+  Future<List<dynamic>> list({bool? all}) async {
+    return _list(await _client._request(
+      'GET',
+      _client._teamPath('/support_tickets'),
+      query: {'all': all},
+    ));
+  }
+
+  Future<Map<String, dynamic>> get(String id) async {
+    return _map(await _client._request('GET', '/api/v1/support_tickets/$id'));
+  }
+
+  Future<Map<String, dynamic>> create(Map<String, dynamic> params) async {
+    return _map(await _client._request(
+      'POST',
+      _client._teamPath('/support_tickets'),
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> reply(
+    String id,
+    Map<String, dynamic> params,
+  ) async {
+    return _map(await _client._request(
+      'POST',
+      '/api/v1/support_tickets/$id/reply',
+      body: params,
+    ));
+  }
+}
+
+class ShieldSites {
+  ShieldSites(this._client);
+  final PostShiba _client;
+
+  Future<List<dynamic>> list() async {
+    return _list(
+      await _client._request('GET', _client._teamPath('/shield_sites')),
+    );
+  }
+
+  Future<Map<String, dynamic>> get(String id) async {
+    return _map(await _client._request('GET', '/api/v1/shield_sites/$id'));
+  }
+
+  Future<Map<String, dynamic>> create(Map<String, dynamic> params) async {
+    return _map(await _client._request(
+      'POST',
+      _client._teamPath('/shield_sites'),
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> update(
+    String id,
+    Map<String, dynamic> params,
+  ) async {
+    return _map(await _client._request(
+      'PATCH',
+      '/api/v1/shield_sites/$id',
+      body: params,
+    ));
+  }
+
+  Future<Map<String, dynamic>> rotateSecret(String id) async {
+    return _map(
+      await _client._request('POST', '/api/v1/shield_sites/$id/rotate_secret'),
+    );
+  }
+
+  Future<Map<String, dynamic>> delete(String id) async {
+    return _map(await _client._request('DELETE', '/api/v1/shield_sites/$id'));
   }
 }

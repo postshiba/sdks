@@ -64,6 +64,45 @@ $client->emails->send([
 ]);
 ```
 
+### Send in bulk
+
+Send up to 1,000 `messages` in one request. Each has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.
+
+```php
+$client->emails->sendBulk([
+    'from' => 'Party <hello@mail.example.com>',
+    'subject' => "{{ name }}, you're invited",
+    'html' => '<p>RSVP at {{ rsvp_url }}</p>',
+    'text' => 'RSVP at {{ rsvp_url }}',
+    'reply_to' => 'rsvp+{{ guest_id }}@inbox.example.com',
+    'headers' => [
+        'List-Unsubscribe' => '<{{ unsubscribe_url }}>',
+        'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+    ],
+    'unique_args' => ['event_id' => 'evt_1'],
+    'reference' => 'invites-2026-11-28',
+    'messages' => [
+        [
+            'to' => 'ada@example.com',
+            'name' => 'Ada',
+            'variables' => [
+                'guest_id' => 'g1',
+                'rsvp_url' => 'https://example.com/r/g1',
+                'unsubscribe_url' => 'https://example.com/u/g1',
+            ],
+            'unique_args' => ['invite_id' => 'inv_1'],
+        ],
+    ],
+]);
+```
+
+Pass a cluster id as the second argument to send `X-Capsule-Cluster-Id`. Bulk sends take no idempotency key. Set `reference`, and check `listBulk` before retrying a request that timed out.
+
+```php
+$client->emails->listBulk('invites-2026-11-28');
+$client->emails->getBulk("bLkSnD");
+```
+
 ## Mail adapter
 
 The HTTP client loads without Laravel or Symfony. Adapters live in optional files and call `emails.send` without a cluster id. Call `$client->emails->send($params, 'NmQpXr')` yourself to pin a cluster.
@@ -137,6 +176,8 @@ $mailer->send(
 
 ## API
 
+Optional query parameters are sent only when you set them.
+
 ```php
 $client->users->me();
 ```
@@ -152,6 +193,8 @@ $client->clusters->delete("NmQpXr");
 $client->clusters->boost("NmQpXr", ['sku' => 'small_to_large']);
 $client->clusters->extendBoost("NmQpXr", ['idempotency_key' => 'extend-1']);
 $client->clusters->cancelBoost("NmQpXr");
+$client->clusters->reactivate("NmQpXr");
+$client->clusters->setAutoBoost("NmQpXr", ['sku' => 'small_to_medium', 'monthly_limit' => 3]);
 ```
 
 ```php
@@ -161,6 +204,20 @@ $client->network->assign(['ip_address_id' => 'IpQwEr', 'cluster_id' => 'NmQpXr']
 $client->network->unassign(['ip_address_id' => 'IpQwEr', 'cluster_id' => 'NmQpXr']);
 $client->network->switch(['ip_address_id' => 'IpQwEr', 'cluster_id' => 'NmQpXr']);
 $client->network->release(['ip_address_id' => 'IpQwEr']);
+$client->network->warmup(['ip_address_id' => 'IpQwEr', 'warmup_mode' => 'slow']);
+```
+
+```php
+$client->ipPools->list();
+$client->ipPools->list('bulk');
+$client->ipPools->get("PoOlIp");
+$client->ipPools->create(['name' => 'site_123', 'classification' => 'bulk', 'warmup_overflow' => true]);
+$client->ipPools->update("PoOlIp", ['name' => 'site_123_bulk', 'warmup_overflow' => false]);
+$client->ipPools->delete("PoOlIp");
+$client->ipPools->addIp("PoOlIp", ['ip_address_id' => 'IpQwEr', 'weight' => 100]);
+$client->ipPools->removeIp("PoOlIp", ['ip_address_id' => 'IpQwEr']);
+$client->ipPools->attach("PoOlIp", ['cluster_id' => 'NmQpXr']);
+$client->ipPools->detach("PoOlIp", ['cluster_id' => 'NmQpXr']);
 ```
 
 ```php
@@ -174,12 +231,19 @@ $client->sendingDomains->suspend("HsVtYk");
 $client->sendingDomains->resume("HsVtYk");
 $client->sendingDomains->makePrimary("HsVtYk");
 $client->sendingDomains->delete("HsVtYk");
+$client->sendingDomains->flushQueue("HsVtYk");
+$client->sendingDomains->move("HsVtYk", ['sending_domain' => ['tenant_id' => 'WbLcFd']]);
+$started = $client->sendingDomains->canISendThis("HsVtYk");
+$client->sendingDomains->canISendThisResult("HsVtYk", $started['token']);
 ```
 
 ```php
 $client->tenants->list();
 $client->tenants->get("WbLcFd");
 $client->tenants->create(['tenant' => ['name' => 'Acme Florist']]);
+$client->tenants->update("WbLcFd", ['tenant' => ['suppress_hard_bounces' => false]]);
+$client->tenants->suspend("WbLcFd");
+$client->tenants->resume("WbLcFd");
 $client->tenants->delete("WbLcFd");
 ```
 
@@ -192,6 +256,7 @@ $client->inboxes->create(['inbox' => [
     'host' => 'inbound.example.com',
     'forward_to' => 'you@example.com',
 ]]);
+$client->inboxes->update("PqRzMn", ['inbox' => ['webhook_url' => 'https://hooks.example.com/mail', 'webhook_format' => 'json']]);
 $client->inboxes->verify("PqRzMn");
 $client->inboxes->delete("PqRzMn");
 ```
@@ -203,6 +268,15 @@ $client->messages->downloadAttachment('PqRzMn', 'GxTyVu', 1);
 ```
 
 ```php
+$client->outboundMessages->list(['q' => 'receipt', 'before' => 'OuTbMs', 'limit' => 25]);
+$client->outboundMessages->get("OuTbMs");
+$client->outboundMessages->raw("OuTbMs"); // message/rfc822 string
+$client->outboundMessages->downloadAttachment("OuTbMs", 1);
+$client->outboundRetention->get();
+$client->outboundRetention->update(['team' => ['outbound_retention_days' => 45]]);
+```
+
+```php
 $client->events->listTeam();
 $client->events->list("NmQpXr");
 $client->events->get("JkLmNp");
@@ -211,6 +285,7 @@ $client->events->get("JkLmNp");
 ```php
 $client->smtpCredentials->create("NmQpXr", ['smtp_credential' => ['tenant_id' => 12]]);
 $client->smtpCredentials->delete("NmQpXr", "RvWsXq");
+$client->smtpCredentials->enable("NmQpXr", "RvWsXq");
 ```
 
 ```php
@@ -226,6 +301,7 @@ $client->webhooks->update("CdFgHj", ['webhook_endpoint' => [
     'event_types' => ['delivered', 'bounce'],
 ]]);
 $client->webhooks->delete("CdFgHj");
+$client->webhooks->sendTest("CdFgHj");
 ```
 
 ```php
@@ -248,6 +324,12 @@ $client->suppressions->list();
 $client->suppressions->create(['suppression' => ['email' => 'blocked@example.com', 'tenant_id' => 12]]);
 $client->suppressions->import(['emails' => ['blocked@example.com', 'old@example.com'], 'tenant_id' => 'WbLcFd']);
 $client->suppressions->delete("YtReWq");
+$client->suppressions->bulkDelete([
+    'emails' => ['blocked@example.com', 'old@example.com'],
+    'reason' => 'bounce',
+    'tenant_id' => 'WbLcFd',
+    'before' => '2026-02-01T00:00:00Z',
+]);
 ```
 
 ```php
@@ -255,6 +337,55 @@ $client->firewall->get();
 $client->firewall->update(['firewall' => ['enabled_checks' => ['temp_providers', 'plus_addressing']]]);
 $client->firewall->addEntry(['firewall_entry' => ['list' => 'deny', 'value' => 'mailinator.com']]);
 $client->firewall->deleteEntry("BnMkLo");
+```
+
+```php
+$client->shieldSites->list();
+$client->shieldSites->get("ShLdSt");
+$client->shieldSites->create(['shield_site' => [
+    'name' => 'Signup',
+    'allowed_hostnames' => 'acme.com, app.acme.com',
+    'block_hosting' => true,
+    'block_free_email' => false,
+]]);
+$client->shieldSites->update("ShLdSt", ['shield_site' => ['block_free_email' => true]]);
+$client->shieldSites->rotateSecret("ShLdSt");
+$client->shieldSites->delete("ShLdSt");
+```
+
+```php
+$client->dkimSigning->get();
+$client->dkimSigning->update(['team' => ['sign_with_primary_domain' => false]]);
+```
+
+```php
+$client->recipients->get('dest@example.com');
+$client->analytics->get(['since' => '2026-09-15', 'until' => '2026-09-16', 'dimension' => 'mx_provider', 'compare' => true]);
+$client->status->get();
+```
+
+```php
+$client->plannedSends->list();
+$client->plannedSends->get("PlAnSd");
+$client->plannedSends->create(['planned_send' => [
+    'cluster_id' => 'NmQpXr',
+    'volume_per_hour' => 500,
+    'scheduled_for' => '2026-09-21T09:00:00Z',
+    'name' => 'Launch',
+]]);
+$client->plannedSends->cancel("PlAnSd");
+```
+
+```php
+$client->supportTickets->list();
+$client->supportTickets->list(true); // sends all=true
+$client->supportTickets->get("SuPtKt");
+$client->supportTickets->create(['support_ticket' => [
+    'subject' => 'Forwarded mail bounces with SPF fail',
+    'category' => 'receiving',
+    'body' => 'Mail forwarded from our Google Workspace support address bounces with 550 5.7.1 SPF fail.',
+]]);
+$client->supportTickets->reply("SuPtKt", ['support_ticket_message' => ['body' => 'It still bounces for mail from example.com.']]);
 ```
 
 ## Verify webhooks

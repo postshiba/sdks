@@ -20,7 +20,7 @@ pub fn verify(secret: &str, timestamp: &str, raw_body: &[u8], signature: &str) -
 }
 
 fn decode_hex(input: &str) -> Option<Vec<u8>> {
-    if input.len() % 2 != 0 {
+    if input.len() & 1 == 1 {
         return None;
     }
     let mut out = Vec::with_capacity(input.len() / 2);

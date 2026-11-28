@@ -42,6 +42,16 @@ public sealed class Client : IDisposable
         Suppressions = new SuppressionsResource(this);
         Templates = new TemplatesResource(this);
         Firewall = new FirewallResource(this);
+        IpPools = new IpPoolsResource(this);
+        OutboundMessages = new OutboundMessagesResource(this);
+        OutboundRetention = new OutboundRetentionResource(this);
+        DkimSigning = new DkimSigningResource(this);
+        Recipients = new RecipientsResource(this);
+        Analytics = new AnalyticsResource(this);
+        Status = new StatusResource(this);
+        PlannedSends = new PlannedSendsResource(this);
+        SupportTickets = new SupportTicketsResource(this);
+        ShieldSites = new ShieldSitesResource(this);
     }
 
     public UsersResource Users { get; }
@@ -58,12 +68,40 @@ public sealed class Client : IDisposable
     public SuppressionsResource Suppressions { get; }
     public TemplatesResource Templates { get; }
     public FirewallResource Firewall { get; }
+    public IpPoolsResource IpPools { get; }
+    public OutboundMessagesResource OutboundMessages { get; }
+    public OutboundRetentionResource OutboundRetention { get; }
+    public DkimSigningResource DkimSigning { get; }
+    public RecipientsResource Recipients { get; }
+    public AnalyticsResource Analytics { get; }
+    public StatusResource Status { get; }
+    public PlannedSendsResource PlannedSends { get; }
+    public SupportTicketsResource SupportTickets { get; }
+    public ShieldSitesResource ShieldSites { get; }
 
     internal string Team(string suffix)
     {
         if (string.IsNullOrEmpty(_teamId))
             throw new InvalidOperationException("teamId is required");
         return $"/api/v1/teams/{_teamId}{suffix}";
+    }
+
+    internal static string WithQuery(string path, params (string Key, object? Value)[] parameters)
+    {
+        var parts = new List<string>();
+        foreach (var (key, value) in parameters)
+        {
+            if (value is null)
+                continue;
+            var text = value switch
+            {
+                bool b => b ? "true" : "false",
+                IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+                _ => value.ToString() ?? ""
+            };
+            parts.Add($"{Uri.EscapeDataString(key)}={Uri.EscapeDataString(text)}");
+        }
+        return parts.Count == 0 ? path : $"{path}?{string.Join("&", parts)}";
     }
 
     internal async Task<JsonElement> SendAsync(
@@ -94,6 +132,12 @@ public sealed class Client : IDisposable
             throw ToApiException(Encoding.UTF8.GetString(bytes));
         return bytes;
     }
+
+    internal Task<string> SendTextAsync(
+        HttpMethod method,
+        string path,
+        CancellationToken cancellationToken = default) =>
+        SendRawAsync(method, path, body: null, sandbox: false, idempotencyKey: null, clusterId: null, cancellationToken);
 
     async Task<string> SendRawAsync(
         HttpMethod method,

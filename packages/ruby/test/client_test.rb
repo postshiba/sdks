@@ -17,6 +17,12 @@ class ClientTest < Minitest::Test
   FIREWALL_ENTRY = "BnMkLo"
   WEBHOOK = "CdFgHj"
   TEMPLATE = "TpLmQr"
+  IP_POOL = "PoOlIp"
+  OUTBOUND_MESSAGE = "OuTbMs"
+  PLANNED_SEND = "PlAnSd"
+  SUPPORT_TICKET = "SuPtKt"
+  SHIELD_SITE = "ShLdSt"
+  BULK_SEND = "bLkSnD"
 
   def setup
     @client = PostShiba.new(api_key: "test-key", team_id: TEAM, base_url: "https://api.example.test")
@@ -105,14 +111,18 @@ class ClientTest < Minitest::Test
 
       if example[:binary]
         stub.to_return(status: 200, body: "PNGDATA", headers: {"Content-Type" => "image/png"})
+      elsif example[:raw]
+        stub.to_return(status: 200, body: example[:raw], headers: {"Content-Type" => "message/rfc822"})
       else
         body = example[:list] ? JSON.generate([fixture(example[:response])]) : fixture_json(example[:response])
         stub.to_return(status: 200, body: body, headers: {"Content-Type" => "application/json"})
       end
 
-      result = @client.public_send(example[:method], *example[:args])
+      result = @client.public_send(example[:method], *example[:args], **example.fetch(:kwargs, {}))
       if example[:binary]
         assert_equal "PNGDATA", result, example[:method]
+      elsif example[:raw]
+        assert_equal example[:raw], result, example[:method]
       elsif example[:list]
         assert_equal [fixture(example[:response])], result, example[:method]
       else
@@ -120,6 +130,41 @@ class ClientTest < Minitest::Test
       end
       assert_requested stub
     end
+  end
+
+  def test_send_bulk_email_with_cluster_id_and_no_idempotency_key
+    stub_request(:post, "https://api.example.test/api/v1/emails/bulk")
+      .with { |req|
+        req.headers["Authorization"] == "Bearer test-key" &&
+          req.headers["X-Capsule-Cluster-Id"] == CLUSTER &&
+          req.headers["Idempotency-Key"].nil? &&
+          JSON.parse(req.body) == fixture("bulk_send_request")
+      }
+      .to_return(status: 202, body: fixture_json("bulk_send_accepted"), headers: {"Content-Type" => "application/json"})
+
+    assert_equal fixture("bulk_send_accepted"), @client.send_bulk_email(fixture("bulk_send_request"), cluster_id: CLUSTER)
+  end
+
+  def test_send_bulk_email_without_cluster_id_omits_header
+    stub_request(:post, "https://api.example.test/api/v1/emails/bulk")
+      .with { |req| req.headers["X-Capsule-Cluster-Id"].nil? }
+      .to_return(status: 202, body: fixture_json("bulk_send_accepted"), headers: {"Content-Type" => "application/json"})
+
+    assert_equal fixture("bulk_send_accepted"), @client.send_bulk_email(fixture("bulk_send_request"))
+  end
+
+  def test_unset_query_params_are_not_sent
+    stub = stub_request(:get, "https://api.example.test/api/v1/emails/bulk")
+      .with { |req| req.uri.query.nil? }
+      .to_return(status: 200, body: fixture_json("bulk_send_list"), headers: {"Content-Type" => "application/json"})
+
+    assert_equal fixture("bulk_send_list"), @client.list_bulk_sends
+    assert_requested stub
+  end
+
+  def test_required_query_params_raise_when_missing
+    assert_raises(ArgumentError) { @client.get_recipient(email: nil) }
+    assert_raises(ArgumentError) { @client.can_i_send_this_result(SENDING_DOMAIN, token: "") }
   end
 
   def test_403_raises
@@ -267,7 +312,58 @@ class ClientTest < Minitest::Test
       {method: :get_firewall, args: [], http: :get, path: "/api/v1/teams/#{TEAM}/firewall", response: "firewall"},
       {method: :update_firewall, args: [fixture("firewall_update_request")], http: :patch, path: "/api/v1/teams/#{TEAM}/firewall", request: "firewall_update_request", response: "firewall"},
       {method: :add_firewall_entry, args: [fixture("firewall_entry_create_request")], http: :post, path: "/api/v1/teams/#{TEAM}/firewall_entries", request: "firewall_entry_create_request", response: "firewall_entry"},
-      {method: :delete_firewall_entry, args: [FIREWALL_ENTRY], http: :delete, path: "/api/v1/firewall_entries/#{FIREWALL_ENTRY}", response: "empty"}
+      {method: :delete_firewall_entry, args: [FIREWALL_ENTRY], http: :delete, path: "/api/v1/firewall_entries/#{FIREWALL_ENTRY}", response: "empty"},
+      {method: :send_bulk_email, args: [fixture("bulk_send_request")], http: :post, path: "/api/v1/emails/bulk", request: "bulk_send_request", response: "bulk_send_accepted"},
+      {method: :list_bulk_sends, args: [], kwargs: {reference: "invites-2026-11-28"}, http: :get, path: "/api/v1/emails/bulk?reference=invites-2026-11-28", response: "bulk_send_list"},
+      {method: :get_bulk_send, args: [BULK_SEND], http: :get, path: "/api/v1/emails/bulk/#{BULK_SEND}", response: "bulk_send"},
+      {method: :reactivate_cluster, args: [CLUSTER], http: :post, path: "/api/v1/clusters/#{CLUSTER}/reactivate", response: "cluster_reactivated"},
+      {method: :set_cluster_auto_boost, args: [CLUSTER, fixture("cluster_auto_boost_request")], http: :patch, path: "/api/v1/clusters/#{CLUSTER}/auto_boost", request: "cluster_auto_boost_request", response: "cluster_auto_boost"},
+      {method: :warmup_network, args: [fixture("network_warmup_request")], http: :post, path: "/api/v1/teams/#{TEAM}/network/warmup", request: "network_warmup_request", response: "network_warmup"},
+      {method: :list_ip_pools, args: [], kwargs: {classification: "bulk"}, http: :get, path: "/api/v1/teams/#{TEAM}/ip_pools?classification=bulk", response: "ip_pool_list"},
+      {method: :get_ip_pool, args: [IP_POOL], http: :get, path: "/api/v1/ip_pools/#{IP_POOL}", response: "ip_pool"},
+      {method: :create_ip_pool, args: [fixture("ip_pool_create_request")], http: :post, path: "/api/v1/teams/#{TEAM}/ip_pools", request: "ip_pool_create_request", response: "ip_pool_created"},
+      {method: :update_ip_pool, args: [IP_POOL, fixture("ip_pool_update_request")], http: :patch, path: "/api/v1/ip_pools/#{IP_POOL}", request: "ip_pool_update_request", response: "ip_pool_updated"},
+      {method: :delete_ip_pool, args: [IP_POOL], http: :delete, path: "/api/v1/ip_pools/#{IP_POOL}", response: "ip_pool_deleted"},
+      {method: :add_ip_pool_ip, args: [IP_POOL, fixture("ip_pool_add_ip_request")], http: :post, path: "/api/v1/ip_pools/#{IP_POOL}/add_ip", request: "ip_pool_add_ip_request", response: "ip_pool_ip_added"},
+      {method: :remove_ip_pool_ip, args: [IP_POOL, fixture("ip_pool_remove_ip_request")], http: :post, path: "/api/v1/ip_pools/#{IP_POOL}/remove_ip", request: "ip_pool_remove_ip_request", response: "ip_pool_ip_removed"},
+      {method: :attach_ip_pool, args: [IP_POOL, fixture("ip_pool_attach_request")], http: :post, path: "/api/v1/ip_pools/#{IP_POOL}/attach", request: "ip_pool_attach_request", response: "ip_pool_attached"},
+      {method: :detach_ip_pool, args: [IP_POOL, fixture("ip_pool_attach_request")], http: :post, path: "/api/v1/ip_pools/#{IP_POOL}/detach", request: "ip_pool_attach_request", response: "ip_pool_detached"},
+      {method: :flush_sending_domain_queue, args: [SENDING_DOMAIN], http: :post, path: "/api/v1/sending_domains/#{SENDING_DOMAIN}/flush_queue", response: "sending_domain_flushed"},
+      {method: :move_sending_domain, args: [SENDING_DOMAIN, fixture("sending_domain_move_request")], http: :post, path: "/api/v1/sending_domains/#{SENDING_DOMAIN}/move", request: "sending_domain_move_request", response: "sending_domain_moved"},
+      {method: :can_i_send_this, args: [SENDING_DOMAIN], http: :post, path: "/api/v1/sending_domains/#{SENDING_DOMAIN}/can_i_send_this", response: "can_i_send_this_started"},
+      {method: :can_i_send_this_result, args: [SENDING_DOMAIN], kwargs: {token: "tok_cist"}, http: :get, path: "/api/v1/sending_domains/#{SENDING_DOMAIN}/can_i_send_this?token=tok_cist", response: "can_i_send_this_ready"},
+      {method: :update_tenant, args: [TENANT, fixture("tenant_update_request")], http: :patch, path: "/api/v1/tenants/#{TENANT}", request: "tenant_update_request", response: "tenant_updated"},
+      {method: :suspend_tenant, args: [TENANT], http: :post, path: "/api/v1/tenants/#{TENANT}/suspend", response: "tenant_suspended"},
+      {method: :resume_tenant, args: [TENANT], http: :post, path: "/api/v1/tenants/#{TENANT}/resume", response: "tenant_resumed"},
+      {method: :update_inbox, args: [INBOX, fixture("inbox_update_request")], http: :patch, path: "/api/v1/inboxes/#{INBOX}", request: "inbox_update_request", response: "inbox_updated"},
+      {method: :list_outbound_messages, args: [], kwargs: {q: "ada@example.com", before: OUTBOUND_MESSAGE, limit: 50}, http: :get, path: "/api/v1/teams/#{TEAM}/outbound_messages?q=ada%40example.com&before=#{OUTBOUND_MESSAGE}&limit=50", response: "outbound_message_list"},
+      {method: :get_outbound_message, args: [OUTBOUND_MESSAGE], http: :get, path: "/api/v1/outbound_messages/#{OUTBOUND_MESSAGE}", response: "outbound_message"},
+      {method: :get_raw_outbound_message, args: [OUTBOUND_MESSAGE], http: :get, path: "/api/v1/outbound_messages/#{OUTBOUND_MESSAGE}/raw", raw: "From: hello@mail.example.com\r\nSubject: Hello\r\n\r\nHello\r\n"},
+      {method: :download_outbound_attachment, args: [OUTBOUND_MESSAGE, 1], http: :get, path: "/api/v1/outbound_messages/#{OUTBOUND_MESSAGE}/attachments/1", binary: true},
+      {method: :get_outbound_retention, args: [], http: :get, path: "/api/v1/teams/#{TEAM}/outbound_retention", response: "outbound_retention"},
+      {method: :update_outbound_retention, args: [fixture("outbound_retention_update_request")], http: :patch, path: "/api/v1/teams/#{TEAM}/outbound_retention", request: "outbound_retention_update_request", response: "outbound_retention_updated"},
+      {method: :get_dkim_signing, args: [], http: :get, path: "/api/v1/teams/#{TEAM}/dkim_signing", response: "dkim_signing"},
+      {method: :update_dkim_signing, args: [fixture("dkim_signing_update_request")], http: :patch, path: "/api/v1/teams/#{TEAM}/dkim_signing", request: "dkim_signing_update_request", response: "dkim_signing_updated"},
+      {method: :get_recipient, args: [], kwargs: {email: "dest@example.com"}, http: :get, path: "/api/v1/teams/#{TEAM}/recipients?email=dest%40example.com", response: "recipient"},
+      {method: :get_analytics, args: [], kwargs: {since: "2026-09-15T12:00:00Z", until: "2026-09-16T12:00:00Z", dimension: "mx_provider", min_processed: 1, compare: false}, http: :get, path: "/api/v1/teams/#{TEAM}/analytics?since=2026-09-15T12%3A00%3A00Z&until=2026-09-16T12%3A00%3A00Z&dimension=mx_provider&min_processed=1&compare=false", response: "analytics"},
+      {method: :get_status, args: [], http: :get, path: "/api/v1/teams/#{TEAM}/status", response: "status"},
+      {method: :list_planned_sends, args: [], http: :get, path: "/api/v1/teams/#{TEAM}/planned_sends", response: "planned_send_list"},
+      {method: :get_planned_send, args: [PLANNED_SEND], http: :get, path: "/api/v1/planned_sends/#{PLANNED_SEND}", response: "planned_send"},
+      {method: :create_planned_send, args: [fixture("planned_send_create_request")], http: :post, path: "/api/v1/teams/#{TEAM}/planned_sends", request: "planned_send_create_request", response: "planned_send_created"},
+      {method: :cancel_planned_send, args: [PLANNED_SEND], http: :delete, path: "/api/v1/planned_sends/#{PLANNED_SEND}", response: "planned_send_cancelled"},
+      {method: :list_support_tickets, args: [], kwargs: {all: true}, http: :get, path: "/api/v1/teams/#{TEAM}/support_tickets?all=true", response: "support_ticket_list"},
+      {method: :get_support_ticket, args: [SUPPORT_TICKET], http: :get, path: "/api/v1/support_tickets/#{SUPPORT_TICKET}", response: "support_ticket"},
+      {method: :create_support_ticket, args: [fixture("support_ticket_create_request")], http: :post, path: "/api/v1/teams/#{TEAM}/support_tickets", request: "support_ticket_create_request", response: "support_ticket_created"},
+      {method: :reply_to_support_ticket, args: [SUPPORT_TICKET, fixture("support_ticket_reply_request")], http: :post, path: "/api/v1/support_tickets/#{SUPPORT_TICKET}/reply", request: "support_ticket_reply_request", response: "support_ticket_replied"},
+      {method: :enable_smtp_credential, args: [CLUSTER, SMTP], http: :post, path: "/api/v1/teams/#{TEAM}/clusters/#{CLUSTER}/smtp_credentials/#{SMTP}/enable", response: "smtp_credential_enabled"},
+      {method: :send_test_webhook, args: [WEBHOOK], http: :post, path: "/api/v1/webhook_endpoints/#{WEBHOOK}/send_test", response: "webhook_send_test"},
+      {method: :bulk_delete_suppressions, args: [fixture("suppression_bulk_delete_request")], http: :post, path: "/api/v1/teams/#{TEAM}/suppressions/bulk_delete", request: "suppression_bulk_delete_request", response: "suppression_bulk_delete"},
+      {method: :list_shield_sites, args: [], http: :get, path: "/api/v1/teams/#{TEAM}/shield_sites", response: "shield_site_list"},
+      {method: :get_shield_site, args: [SHIELD_SITE], http: :get, path: "/api/v1/shield_sites/#{SHIELD_SITE}", response: "shield_site"},
+      {method: :create_shield_site, args: [fixture("shield_site_create_request")], http: :post, path: "/api/v1/teams/#{TEAM}/shield_sites", request: "shield_site_create_request", response: "shield_site_created"},
+      {method: :update_shield_site, args: [SHIELD_SITE, fixture("shield_site_update_request")], http: :patch, path: "/api/v1/shield_sites/#{SHIELD_SITE}", request: "shield_site_update_request", response: "shield_site_updated"},
+      {method: :rotate_shield_site_secret, args: [SHIELD_SITE], http: :post, path: "/api/v1/shield_sites/#{SHIELD_SITE}/rotate_secret", response: "shield_site_rotated"},
+      {method: :delete_shield_site, args: [SHIELD_SITE], http: :delete, path: "/api/v1/shield_sites/#{SHIELD_SITE}", response: "empty"}
     ]
   end
 

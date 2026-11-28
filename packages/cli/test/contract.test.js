@@ -11,7 +11,7 @@ const contractPath = join(dirname(fileURLToPath(import.meta.url)), "..", "../../
 function parseContractOperations(text) {
   const ops = [];
   for (const line of text.split("\n")) {
-    const match = line.match(/^\| `([A-Za-z]+)\.([A-Za-z]+)` \| \| (GET|POST|PATCH|DELETE) \| `([^`]+)` \|/);
+    const match = line.match(/^\| `([A-Za-z]+)\.([A-Za-z]+)` \|[^|]*\| (GET|POST|PATCH|DELETE) \| `([^`]+)` \|/);
     if (match) ops.push({ resource: match[1], action: match[2], method: match[3], path: match[4] });
   }
   return ops;

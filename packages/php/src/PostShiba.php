@@ -20,6 +20,16 @@ class PostShiba
     public Templates $templates;
     public Suppressions $suppressions;
     public Firewall $firewall;
+    public IpPools $ipPools;
+    public OutboundMessages $outboundMessages;
+    public OutboundRetention $outboundRetention;
+    public DkimSigning $dkimSigning;
+    public Recipients $recipients;
+    public Analytics $analytics;
+    public Status $status;
+    public PlannedSends $plannedSends;
+    public SupportTickets $supportTickets;
+    public ShieldSites $shieldSites;
 
     private string $baseUrl;
     private Http $http;
@@ -46,6 +56,16 @@ class PostShiba
         $this->templates = new Templates($this);
         $this->suppressions = new Suppressions($this);
         $this->firewall = new Firewall($this);
+        $this->ipPools = new IpPools($this);
+        $this->outboundMessages = new OutboundMessages($this);
+        $this->outboundRetention = new OutboundRetention($this);
+        $this->dkimSigning = new DkimSigning($this);
+        $this->recipients = new Recipients($this);
+        $this->analytics = new Analytics($this);
+        $this->status = new Status($this);
+        $this->plannedSends = new PlannedSends($this);
+        $this->supportTickets = new SupportTickets($this);
+        $this->shieldSites = new ShieldSites($this);
     }
 
     public function teamId(): string
@@ -55,6 +75,27 @@ class PostShiba
         }
 
         return (string) $this->teamId;
+    }
+
+    /**
+     * Build a query string from the parameters the caller set. Nulls are dropped; booleans go as `true` or `false`.
+     *
+     * @param array<string, mixed> $params
+     */
+    public static function query(array $params): string
+    {
+        $pairs = [];
+        foreach ($params as $name => $value) {
+            if ($value === null) {
+                continue;
+            }
+            if (is_bool($value)) {
+                $value = $value ? 'true' : 'false';
+            }
+            $pairs[] = rawurlencode((string) $name).'='.rawurlencode((string) $value);
+        }
+
+        return $pairs === [] ? '' : '?'.implode('&', $pairs);
     }
 
     /**

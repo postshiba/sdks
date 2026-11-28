@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 
 
@@ -32,14 +33,27 @@ class PostShiba:
         self.templates = _Templates(self)
         self.suppressions = _Suppressions(self)
         self.firewall = _Firewall(self)
+        self.ip_pools = _IpPools(self)
+        self.outbound_messages = _OutboundMessages(self)
+        self.outbound_retention = _OutboundRetention(self)
+        self.dkim_signing = _DkimSigning(self)
+        self.recipients = _Recipients(self)
+        self.analytics = _Analytics(self)
+        self.status = _Status(self)
+        self.planned_sends = _PlannedSends(self)
+        self.support_tickets = _SupportTickets(self)
+        self.shield_sites = _ShieldSites(self)
 
     def _require_team_id(self):
         if self.team_id is None:
             raise Error(error="missing_team_id", field="team_id", message="team_id is required")
         return self.team_id
 
-    def request(self, method, path, body=None, headers=None, binary=False):
+    def request(self, method, path, body=None, headers=None, binary=False, query=None, text=False):
         url = self.base_url + path
+        query_string = _encode_query(query)
+        if query_string:
+            url += "?" + query_string
         data = None if body is None else json.dumps(body).encode("utf-8")
         req_headers = {
             "Authorization": "Bearer %s" % self.api_key,
@@ -69,9 +83,30 @@ class PostShiba:
             ) from exc
         if binary:
             return raw
+        if text:
+            return raw.decode("utf-8", errors="replace")
         if not raw:
             return {}
         return json.loads(raw.decode("utf-8"))
+
+
+def _encode_query(query):
+    if not query:
+        return ""
+    pairs = []
+    for key, value in query.items():
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            value = "true" if value else "false"
+        pairs.append((key, value))
+    return urllib.parse.urlencode(pairs)
+
+
+def _require(value, name):
+    if value is None or value == "":
+        raise Error(error="missing_parameter", field=name, message="%s is required" % name)
+    return value
 
 
 class _Users:
@@ -101,6 +136,18 @@ class _Emails:
             headers["Idempotency-Key"] = idempotency_key
         path = "/api/v1/teams/%s/clusters/%s/sends" % (self._client._require_team_id(), cluster_id)
         return self._client.request("POST", path, body=payload, headers=headers or None)
+
+    def send_bulk(self, body, cluster_id=None):
+        headers = None
+        if cluster_id is not None and cluster_id != "":
+            headers = {"X-Capsule-Cluster-Id": str(cluster_id)}
+        return self._client.request("POST", "/api/v1/emails/bulk", body=body, headers=headers)
+
+    def list_bulk(self, reference=None):
+        return self._client.request("GET", "/api/v1/emails/bulk", query={"reference": reference})
+
+    def get_bulk(self, id):
+        return self._client.request("GET", "/api/v1/emails/bulk/%s" % id)
 
 
 class _Clusters:
@@ -139,6 +186,12 @@ class _Clusters:
     def cancel_boost(self, id):
         return self._client.request("POST", "/api/v1/clusters/%s/cancel_boost" % id)
 
+    def reactivate(self, id):
+        return self._client.request("POST", "/api/v1/clusters/%s/reactivate" % id)
+
+    def set_auto_boost(self, id, body):
+        return self._client.request("PATCH", "/api/v1/clusters/%s/auto_boost" % id, body=body)
+
 
 class _Network:
     def __init__(self, client):
@@ -170,6 +223,11 @@ class _Network:
     def release(self, body):
         return self._client.request(
             "POST", "/api/v1/teams/%s/network/release" % self._client._require_team_id(), body=body
+        )
+
+    def warmup(self, body):
+        return self._client.request(
+            "POST", "/api/v1/teams/%s/network/warmup" % self._client._require_team_id(), body=body
         )
 
 
@@ -213,6 +271,22 @@ class _SendingDomains:
     def delete(self, id):
         return self._client.request("DELETE", "/api/v1/sending_domains/%s" % id)
 
+    def flush_queue(self, id):
+        return self._client.request("POST", "/api/v1/sending_domains/%s/flush_queue" % id)
+
+    def move(self, id, body):
+        return self._client.request("POST", "/api/v1/sending_domains/%s/move" % id, body=body)
+
+    def can_i_send_this(self, id):
+        return self._client.request("POST", "/api/v1/sending_domains/%s/can_i_send_this" % id)
+
+    def can_i_send_this_result(self, id, token):
+        return self._client.request(
+            "GET",
+            "/api/v1/sending_domains/%s/can_i_send_this" % id,
+            query={"token": _require(token, "token")},
+        )
+
 
 class _Tenants:
     def __init__(self, client):
@@ -231,6 +305,15 @@ class _Tenants:
 
     def delete(self, id):
         return self._client.request("DELETE", "/api/v1/tenants/%s" % id)
+
+    def update(self, id, body):
+        return self._client.request("PATCH", "/api/v1/tenants/%s" % id, body=body)
+
+    def suspend(self, id):
+        return self._client.request("POST", "/api/v1/tenants/%s/suspend" % id)
+
+    def resume(self, id):
+        return self._client.request("POST", "/api/v1/tenants/%s/resume" % id)
 
 
 class _Inboxes:
@@ -253,6 +336,9 @@ class _Inboxes:
 
     def delete(self, id):
         return self._client.request("DELETE", "/api/v1/inboxes/%s" % id)
+
+    def update(self, id, body):
+        return self._client.request("PATCH", "/api/v1/inboxes/%s" % id, body=body)
 
 
 class _Messages:
@@ -309,6 +395,14 @@ class _SmtpCredentials:
         )
         return self._client.request("DELETE", path)
 
+    def enable(self, cluster_id, id):
+        path = "/api/v1/teams/%s/clusters/%s/smtp_credentials/%s/enable" % (
+            self._client._require_team_id(),
+            cluster_id,
+            id,
+        )
+        return self._client.request("POST", path)
+
 
 class _Webhooks:
     def __init__(self, client):
@@ -334,6 +428,9 @@ class _Webhooks:
 
     def delete(self, id):
         return self._client.request("DELETE", "/api/v1/webhook_endpoints/%s" % id)
+
+    def send_test(self, id):
+        return self._client.request("POST", "/api/v1/webhook_endpoints/%s/send_test" % id)
 
     def verify(self, raw_body, signature, timestamp, secret):
         if signature is None or timestamp is None or secret is None:
@@ -406,6 +503,13 @@ class _Suppressions:
     def delete(self, id):
         return self._client.request("DELETE", "/api/v1/suppressions/%s" % id)
 
+    def bulk_delete(self, body):
+        return self._client.request(
+            "POST",
+            "/api/v1/teams/%s/suppressions/bulk_delete" % self._client._require_team_id(),
+            body=body,
+        )
+
 
 class _Firewall:
     def __init__(self, client):
@@ -428,3 +532,211 @@ class _Firewall:
 
     def delete_entry(self, id):
         return self._client.request("DELETE", "/api/v1/firewall_entries/%s" % id)
+
+
+class _IpPools:
+    def __init__(self, client):
+        self._client = client
+
+    def list(self, classification=None):
+        return self._client.request(
+            "GET",
+            "/api/v1/teams/%s/ip_pools" % self._client._require_team_id(),
+            query={"classification": classification},
+        )
+
+    def get(self, id):
+        return self._client.request("GET", "/api/v1/ip_pools/%s" % id)
+
+    def create(self, body):
+        return self._client.request(
+            "POST", "/api/v1/teams/%s/ip_pools" % self._client._require_team_id(), body=body
+        )
+
+    def update(self, id, body):
+        return self._client.request("PATCH", "/api/v1/ip_pools/%s" % id, body=body)
+
+    def delete(self, id):
+        return self._client.request("DELETE", "/api/v1/ip_pools/%s" % id)
+
+    def add_ip(self, id, body):
+        return self._client.request("POST", "/api/v1/ip_pools/%s/add_ip" % id, body=body)
+
+    def remove_ip(self, id, body):
+        return self._client.request("POST", "/api/v1/ip_pools/%s/remove_ip" % id, body=body)
+
+    def attach(self, id, body):
+        return self._client.request("POST", "/api/v1/ip_pools/%s/attach" % id, body=body)
+
+    def detach(self, id, body):
+        return self._client.request("POST", "/api/v1/ip_pools/%s/detach" % id, body=body)
+
+
+class _OutboundMessages:
+    def __init__(self, client):
+        self._client = client
+
+    def list(self, q=None, before=None, limit=None):
+        return self._client.request(
+            "GET",
+            "/api/v1/teams/%s/outbound_messages" % self._client._require_team_id(),
+            query={"q": q, "before": before, "limit": limit},
+        )
+
+    def get(self, id):
+        return self._client.request("GET", "/api/v1/outbound_messages/%s" % id)
+
+    def raw(self, id):
+        return self._client.request("GET", "/api/v1/outbound_messages/%s/raw" % id, text=True)
+
+    def download_attachment(self, id, index):
+        path = "/api/v1/outbound_messages/%s/attachments/%s" % (id, index)
+        return self._client.request("GET", path, binary=True)
+
+
+class _OutboundRetention:
+    def __init__(self, client):
+        self._client = client
+
+    def get(self):
+        return self._client.request(
+            "GET", "/api/v1/teams/%s/outbound_retention" % self._client._require_team_id()
+        )
+
+    def update(self, body):
+        return self._client.request(
+            "PATCH", "/api/v1/teams/%s/outbound_retention" % self._client._require_team_id(), body=body
+        )
+
+
+class _DkimSigning:
+    def __init__(self, client):
+        self._client = client
+
+    def get(self):
+        return self._client.request("GET", "/api/v1/teams/%s/dkim_signing" % self._client._require_team_id())
+
+    def update(self, body):
+        return self._client.request(
+            "PATCH", "/api/v1/teams/%s/dkim_signing" % self._client._require_team_id(), body=body
+        )
+
+
+class _Recipients:
+    def __init__(self, client):
+        self._client = client
+
+    def get(self, email):
+        return self._client.request(
+            "GET",
+            "/api/v1/teams/%s/recipients" % self._client._require_team_id(),
+            query={"email": _require(email, "email")},
+        )
+
+
+class _Analytics:
+    def __init__(self, client):
+        self._client = client
+
+    def get(
+        self,
+        since=None,
+        until=None,
+        dimension=None,
+        min_processed=None,
+        compare=None,
+        compare_since=None,
+        compare_until=None,
+    ):
+        return self._client.request(
+            "GET",
+            "/api/v1/teams/%s/analytics" % self._client._require_team_id(),
+            query={
+                "since": since,
+                "until": until,
+                "dimension": dimension,
+                "min_processed": min_processed,
+                "compare": compare,
+                "compare_since": compare_since,
+                "compare_until": compare_until,
+            },
+        )
+
+
+class _Status:
+    def __init__(self, client):
+        self._client = client
+
+    def get(self):
+        return self._client.request("GET", "/api/v1/teams/%s/status" % self._client._require_team_id())
+
+
+class _PlannedSends:
+    def __init__(self, client):
+        self._client = client
+
+    def list(self):
+        return self._client.request(
+            "GET", "/api/v1/teams/%s/planned_sends" % self._client._require_team_id()
+        )
+
+    def get(self, id):
+        return self._client.request("GET", "/api/v1/planned_sends/%s" % id)
+
+    def create(self, body):
+        return self._client.request(
+            "POST", "/api/v1/teams/%s/planned_sends" % self._client._require_team_id(), body=body
+        )
+
+    def cancel(self, id):
+        return self._client.request("DELETE", "/api/v1/planned_sends/%s" % id)
+
+
+class _SupportTickets:
+    def __init__(self, client):
+        self._client = client
+
+    def list(self, all=None):
+        return self._client.request(
+            "GET",
+            "/api/v1/teams/%s/support_tickets" % self._client._require_team_id(),
+            query={"all": all},
+        )
+
+    def get(self, id):
+        return self._client.request("GET", "/api/v1/support_tickets/%s" % id)
+
+    def create(self, body):
+        return self._client.request(
+            "POST", "/api/v1/teams/%s/support_tickets" % self._client._require_team_id(), body=body
+        )
+
+    def reply(self, id, body):
+        return self._client.request("POST", "/api/v1/support_tickets/%s/reply" % id, body=body)
+
+
+class _ShieldSites:
+    def __init__(self, client):
+        self._client = client
+
+    def list(self):
+        return self._client.request(
+            "GET", "/api/v1/teams/%s/shield_sites" % self._client._require_team_id()
+        )
+
+    def get(self, id):
+        return self._client.request("GET", "/api/v1/shield_sites/%s" % id)
+
+    def create(self, body):
+        return self._client.request(
+            "POST", "/api/v1/teams/%s/shield_sites" % self._client._require_team_id(), body=body
+        )
+
+    def update(self, id, body):
+        return self._client.request("PATCH", "/api/v1/shield_sites/%s" % id, body=body)
+
+    def rotate_secret(self, id):
+        return self._client.request("POST", "/api/v1/shield_sites/%s/rotate_secret" % id)
+
+    def delete(self, id):
+        return self._client.request("DELETE", "/api/v1/shield_sites/%s" % id)

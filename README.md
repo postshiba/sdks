@@ -62,6 +62,8 @@ script/npm-publish --publish
 script/test
 ```
 
+`script/contract-check` compares `CONTRACT.md` with the public OpenAPI document at `https://app.postshiba.com/openapi.json`. It fails when the API has an operation the contract does not list, or the contract lists one the API does not have. CI runs it on every pull request and daily. Pass a file or URL to check against another copy of the document.
+
 Each package also has its own test command in its README. Tests mock HTTP. They do not call production.
 
 Java tests need a JDK 17 or later. Dart tests need the Dart SDK. `script/test` fails if those are missing from `PATH`.

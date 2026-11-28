@@ -1,0 +1,7 @@
+{
+  "support_ticket": {
+    "subject": "Forwarded mail bounces with SPF fail",
+    "category": "receiving",
+    "body": "Mail forwarded from our Google Workspace support address bounces with 550 5.7.1 SPF fail."
+  }
+}

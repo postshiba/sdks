@@ -56,6 +56,40 @@ await client.emails.sendOnCluster(
 );
 ```
 
+## Send in bulk
+
+Send up to 1,000 `messages` in one request. Each message has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.
+
+```dart
+await client.emails.sendBulk({
+  "from": "Party <hello@mail.example.com>",
+  "subject": "{{ name }}, you're invited",
+  "html": "<p>RSVP at {{ rsvp_url }}</p>",
+  "text": "RSVP at {{ rsvp_url }}",
+  "reply_to": "rsvp+{{ guest_id }}@inbox.example.com",
+  "headers": {
+    "List-Unsubscribe": "<{{ unsubscribe_url }}>",
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  },
+  "unique_args": {"event_id": "evt_1"},
+  "reference": "invites-2026-11-28",
+  "messages": [
+    {
+      "to": "ada@example.com",
+      "name": "Ada",
+      "variables": {
+        "guest_id": "g1",
+        "rsvp_url": "https://example.com/r/g1",
+        "unsubscribe_url": "https://example.com/u/g1",
+      },
+      "unique_args": {"invite_id": "inv_1"},
+    },
+  ],
+});
+```
+
+`sendBulk` takes `clusterId` like `send`. It takes no idempotency key. Set `reference`, and if a request times out, check `listBulk(reference: ...)` before you retry.
+
 ## API
 
 ```dart
@@ -87,6 +121,9 @@ await client.emails.send({
   "to": ["you@example.com"],
   "template": {"id": "welcome", "variables": {"name": "Ada"}},
 });
+await client.emails.sendBulk({...}, clusterId: "NmQpXr");
+await client.emails.listBulk(reference: "invites-2026-11-28");
+await client.emails.getBulk("bLkSnD");
 ```
 
 ### Clusters
@@ -106,6 +143,8 @@ await client.clusters.delete("NmQpXr");
 await client.clusters.boost("NmQpXr", {"sku": "small_to_large"});
 await client.clusters.extendBoost("NmQpXr", {"idempotency_key": "extend-1"});
 await client.clusters.cancelBoost("NmQpXr");
+await client.clusters.reactivate("NmQpXr");
+await client.clusters.setAutoBoost("NmQpXr", {"sku": "small_to_medium", "monthly_limit": 3});
 ```
 
 ### Network
@@ -117,9 +156,24 @@ await client.network.assign({"ip_address_id": "IpQwEr", "cluster_id": "NmQpXr"})
 await client.network.unassign({"ip_address_id": "IpQwEr", "cluster_id": "NmQpXr"});
 await client.network.switchTo({"ip_address_id": "IpQwEr", "cluster_id": "NmQpXr"});
 await client.network.release({"ip_address_id": "IpQwEr"});
+await client.network.warmup({"ip_address_id": "IpQwEr", "warmup_mode": "slow"});
 ```
 
 `switch` is a reserved word in Dart. The method is `switchTo`. It posts `/network/switch`.
+
+### IP pools
+
+```dart
+await client.ipPools.list(classification: "bulk");
+await client.ipPools.get("PoOlIp");
+await client.ipPools.create({"name": "site_123", "classification": "bulk", "warmup_overflow": true});
+await client.ipPools.update("PoOlIp", {"name": "site_123_bulk", "warmup_overflow": false});
+await client.ipPools.delete("PoOlIp");
+await client.ipPools.addIp("PoOlIp", {"ip_address_id": "IpQwEr", "weight": 100});
+await client.ipPools.removeIp("PoOlIp", {"ip_address_id": "IpQwEr"});
+await client.ipPools.attach("PoOlIp", {"cluster_id": "NmQpXr"});
+await client.ipPools.detach("PoOlIp", {"cluster_id": "NmQpXr"});
+```
 
 ### Sending domains
 
@@ -138,6 +192,12 @@ await client.sendingDomains.suspend("HsVtYk");
 await client.sendingDomains.resume("HsVtYk");
 await client.sendingDomains.makePrimary("HsVtYk");
 await client.sendingDomains.delete("HsVtYk");
+await client.sendingDomains.flushQueue("HsVtYk");
+await client.sendingDomains.move("HsVtYk", {
+  "sending_domain": {"tenant_id": "WbLcFd"},
+});
+final check = await client.sendingDomains.canISendThis("HsVtYk");
+await client.sendingDomains.canISendThisResult("HsVtYk", check["token"]);
 ```
 
 ### Tenants
@@ -149,6 +209,11 @@ await client.tenants.create({
   "tenant": {"name": "Acme Florist"},
 });
 await client.tenants.delete("WbLcFd");
+await client.tenants.update("WbLcFd", {
+  "tenant": {"suppress_hard_bounces": false},
+});
+await client.tenants.suspend("WbLcFd");
+await client.tenants.resume("WbLcFd");
 ```
 
 ### Inboxes
@@ -166,6 +231,9 @@ await client.inboxes.create({
 });
 await client.inboxes.verify("PqRzMn");
 await client.inboxes.delete("PqRzMn");
+await client.inboxes.update("PqRzMn", {
+  "inbox": {"webhook_url": "https://hooks.example.com/mail", "webhook_format": "json"},
+});
 ```
 
 ### Messages
@@ -174,6 +242,19 @@ await client.inboxes.delete("PqRzMn");
 await client.messages.list("PqRzMn");
 await client.messages.get("PqRzMn", "GxTyVu");
 await client.messages.downloadAttachment("PqRzMn", "GxTyVu", 1);
+```
+
+### Outbound messages
+
+```dart
+await client.outboundMessages.list(q: "receipt", before: "OuTbMs", limit: 25);
+await client.outboundMessages.get("OuTbMs");
+final String eml = await client.outboundMessages.raw("OuTbMs");
+await client.outboundMessages.downloadAttachment("OuTbMs", 1);
+await client.outboundRetention.get();
+await client.outboundRetention.update({
+  "team": {"outbound_retention_days": 45},
+});
 ```
 
 ### Events
@@ -191,6 +272,7 @@ await client.smtpCredentials.create("NmQpXr", {
   "smtp_credential": {"tenant_id": "WbLcFd"},
 });
 await client.smtpCredentials.delete("NmQpXr", "RvWsXq");
+await client.smtpCredentials.enable("NmQpXr", "RvWsXq");
 ```
 
 ### Webhooks
@@ -209,6 +291,7 @@ await client.webhooks.update("CdFgHj", {
   "webhook_endpoint": {"enabled": false, "event_types": ["delivered", "bounce"]},
 });
 await client.webhooks.delete("CdFgHj");
+await client.webhooks.sendTest("CdFgHj");
 ```
 
 ### Templates
@@ -246,6 +329,12 @@ await client.suppressions.import({
   "tenant_id": "WbLcFd",
 });
 await client.suppressions.delete("YtReWq");
+await client.suppressions.bulkDelete({
+  "emails": ["blocked@example.com", "old@example.com"],
+  "reason": "bounce",
+  "tenant_id": "WbLcFd",
+  "before": "2026-02-01T00:00:00Z",
+});
 ```
 
 ### Firewall
@@ -261,6 +350,84 @@ await client.firewall.addEntry({
   "firewall_entry": {"list": "deny", "value": "mailinator.com"},
 });
 await client.firewall.deleteEntry("BnMkLo");
+```
+
+### DKIM signing
+
+```dart
+await client.dkimSigning.get();
+await client.dkimSigning.update({
+  "team": {"sign_with_primary_domain": false},
+});
+```
+
+### Recipients, analytics, and status
+
+```dart
+await client.recipients.get("you@example.com");
+await client.analytics.get(
+  since: "2026-11-01",
+  until: "2026-11-28",
+  dimension: "domain",
+  minProcessed: 100,
+  compare: true,
+);
+await client.status.get();
+```
+
+Only the query parameters you pass are sent.
+
+### Planned sends
+
+```dart
+await client.plannedSends.list();
+await client.plannedSends.get("PlAnSd");
+await client.plannedSends.create({
+  "planned_send": {
+    "cluster_id": "NmQpXr",
+    "volume_per_hour": 500,
+    "scheduled_for": "2026-09-21T09:00:00Z",
+    "name": "Launch",
+  },
+});
+await client.plannedSends.cancel("PlAnSd");
+```
+
+### Support tickets
+
+```dart
+await client.supportTickets.list(all: true);
+await client.supportTickets.get("SuPtKt");
+await client.supportTickets.create({
+  "support_ticket": {
+    "subject": "Forwarded mail bounces with SPF fail",
+    "category": "receiving",
+    "body": "Mail forwarded from our support address bounces.",
+  },
+});
+await client.supportTickets.reply("SuPtKt", {
+  "support_ticket_message": {"body": "It still bounces."},
+});
+```
+
+### ShieldShiba sites
+
+```dart
+await client.shieldSites.list();
+await client.shieldSites.get("ShLdSt");
+await client.shieldSites.create({
+  "shield_site": {
+    "name": "Signup",
+    "allowed_hostnames": "acme.com,app.acme.com",
+    "block_hosting": true,
+    "block_free_email": false,
+  },
+});
+await client.shieldSites.update("ShLdSt", {
+  "shield_site": {"block_free_email": true},
+});
+await client.shieldSites.rotateSecret("ShLdSt");
+await client.shieldSites.delete("ShLdSt");
 ```
 
 ## Verify webhooks
@@ -293,4 +460,6 @@ Team-scoped calls throw `StateError` when `teamId` is missing.
 
 ```sh
 dart test
+dart analyze
+dart format --output=none --set-exit-if-changed .
 ```

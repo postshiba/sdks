@@ -39,6 +39,36 @@ Pass `cluster_id` to send `X-Capsule-Cluster-Id`. The path stays `POST /api/v1/e
 postshiba.send_email(body, cluster_id: "NmQpXr")
 ```
 
+### Send in bulk
+
+Send up to 1,000 `messages` in one request. Each message has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.
+
+```ruby
+postshiba.send_bulk_email(
+  from: "Party <hello@mail.example.com>",
+  subject: "{{ name }}, you're invited",
+  html: "<p>RSVP at {{ rsvp_url }}</p>",
+  text: "RSVP at {{ rsvp_url }}",
+  reply_to: "rsvp+{{ guest_id }}@inbox.example.com",
+  headers: {
+    "List-Unsubscribe" => "<{{ unsubscribe_url }}>",
+    "List-Unsubscribe-Post" => "List-Unsubscribe=One-Click"
+  },
+  unique_args: {event_id: "evt_1"},
+  reference: "invites-2026-11-28",
+  messages: [
+    {
+      to: "ada@example.com",
+      name: "Ada",
+      variables: {guest_id: "g1", rsvp_url: "https://example.com/r/g1", unsubscribe_url: "https://example.com/u/g1"},
+      unique_args: {invite_id: "inv_1"}
+    }
+  ]
+)
+```
+
+Bulk send takes `cluster_id` like `send_email`, but no idempotency key. Set `reference` and check `list_bulk_sends(reference: ...)` before retrying a request that timed out.
+
 Cluster send takes an idempotency key and a sandbox flag:
 
 ```ruby
@@ -98,6 +128,9 @@ postshiba.send_email(from: "hello@mail.example.com", to: ["you@example.com"], su
 postshiba.send_email({from: "hello@mail.example.com", to: ["you@example.com"], subject: "Hello", text: "Hello"}, cluster_id: "NmQpXr")
 postshiba.send_on_cluster("NmQpXr", {from: "hello@mail.example.com", to: ["you@example.com"], subject: "Hello", text: "Hello"}, sandbox: true)
 postshiba.send_email(to: ["you@example.com"], template: {id: "welcome", variables: {name: "Ada"}})
+postshiba.send_bulk_email(bulk_body, cluster_id: "NmQpXr")
+postshiba.list_bulk_sends(reference: "invites-2026-11-28")
+postshiba.get_bulk_send("bLkSnD")
 ```
 
 Clusters
@@ -113,6 +146,8 @@ postshiba.delete_cluster(4)
 postshiba.boost_cluster("NmQpXr", sku: "small_to_large")
 postshiba.extend_cluster_boost("NmQpXr", idempotency_key: "extend-1")
 postshiba.cancel_cluster_boost("NmQpXr")
+postshiba.reactivate_cluster("NmQpXr")
+postshiba.set_cluster_auto_boost("NmQpXr", sku: "small_to_medium", monthly_limit: 3)
 ```
 
 Network
@@ -124,6 +159,21 @@ postshiba.assign_network(ip_address_id: "IpQwEr", cluster_id: "NmQpXr")
 postshiba.unassign_network(ip_address_id: "IpQwEr", cluster_id: "NmQpXr")
 postshiba.switch_network(ip_address_id: "IpQwEr", cluster_id: "NmQpXr")
 postshiba.release_network(ip_address_id: "IpQwEr")
+postshiba.warmup_network(ip_address_id: "IpQwEr", warmup_mode: "slow")
+```
+
+IP pools
+
+```ruby
+postshiba.list_ip_pools(classification: "bulk")
+postshiba.get_ip_pool("PoOlIp")
+postshiba.create_ip_pool(name: "site_123", classification: "bulk", warmup_overflow: true)
+postshiba.update_ip_pool("PoOlIp", name: "site_123_bulk", warmup_overflow: false)
+postshiba.delete_ip_pool("PoOlIp")
+postshiba.add_ip_pool_ip("PoOlIp", ip_address_id: "IpQwEr", weight: 100)
+postshiba.remove_ip_pool_ip("PoOlIp", ip_address_id: "IpQwEr")
+postshiba.attach_ip_pool("PoOlIp", cluster_id: "NmQpXr")
+postshiba.detach_ip_pool("PoOlIp", cluster_id: "NmQpXr")
 ```
 
 Sending domains
@@ -139,6 +189,10 @@ postshiba.suspend_sending_domain(8)
 postshiba.resume_sending_domain(8)
 postshiba.make_sending_domain_primary(8)
 postshiba.delete_sending_domain(8)
+postshiba.flush_sending_domain_queue("HsVtYk")
+postshiba.move_sending_domain("HsVtYk", sending_domain: {tenant_id: "WbLcFd"})
+started = postshiba.can_i_send_this("HsVtYk")
+postshiba.can_i_send_this_result("HsVtYk", token: started["token"])
 ```
 
 Tenants
@@ -148,6 +202,9 @@ postshiba.list_tenants
 postshiba.get_tenant(12)
 postshiba.create_tenant(tenant: {name: "Acme Florist"})
 postshiba.delete_tenant(12)
+postshiba.update_tenant("WbLcFd", tenant: {suppress_hard_bounces: false})
+postshiba.suspend_tenant("WbLcFd")
+postshiba.resume_tenant("WbLcFd")
 ```
 
 Inboxes
@@ -158,6 +215,7 @@ postshiba.get_inbox(3)
 postshiba.create_inbox(inbox: {name: "agent", webhook_url: "https://hooks.example.com/mail", host: "inbound.example.com", forward_to: "you@example.com"})
 postshiba.verify_inbox(3)
 postshiba.delete_inbox(3)
+postshiba.update_inbox("PqRzMn", inbox: {webhook_url: "https://hooks.example.com/mail", webhook_format: "json"})
 ```
 
 Messages
@@ -166,6 +224,52 @@ Messages
 postshiba.list_messages(3)
 postshiba.get_message("PqRzMn", "GxTyVu")
 postshiba.download_attachment("PqRzMn", "GxTyVu", 1)
+```
+
+Outbound messages
+
+```ruby
+postshiba.list_outbound_messages(q: "ada@example.com", before: "OuTbMs", limit: 50)
+postshiba.get_outbound_message("OuTbMs")
+postshiba.get_raw_outbound_message("OuTbMs") # message/rfc822 string
+postshiba.download_outbound_attachment("OuTbMs", 1)
+postshiba.get_outbound_retention
+postshiba.update_outbound_retention(team: {outbound_retention_days: 45})
+```
+
+DKIM signing
+
+```ruby
+postshiba.get_dkim_signing
+postshiba.update_dkim_signing(team: {sign_with_primary_domain: false})
+```
+
+Recipients, analytics, and status
+
+```ruby
+postshiba.get_recipient(email: "dest@example.com")
+postshiba.get_analytics(since: "2026-09-15T12:00:00Z", until: "2026-09-16T12:00:00Z", dimension: "mx_provider", compare: true)
+postshiba.get_status
+```
+
+`get_analytics` also takes `min_processed`, `compare_since`, and `compare_until`. Only the options you pass are sent.
+
+Planned sends
+
+```ruby
+postshiba.list_planned_sends
+postshiba.get_planned_send("PlAnSd")
+postshiba.create_planned_send(planned_send: {cluster_id: "NmQpXr", volume_per_hour: 500, scheduled_for: "2026-09-21T09:00:00Z", name: "Launch"})
+postshiba.cancel_planned_send("PlAnSd")
+```
+
+Support tickets
+
+```ruby
+postshiba.list_support_tickets(all: true)
+postshiba.get_support_ticket("SuPtKt")
+postshiba.create_support_ticket(support_ticket: {subject: "Forwarded mail bounces", category: "receiving", body: "..."})
+postshiba.reply_to_support_ticket("SuPtKt", support_ticket_message: {body: "It still bounces."})
 ```
 
 Events
@@ -181,6 +285,7 @@ SMTP credentials
 ```ruby
 postshiba.create_smtp_credential("NmQpXr", smtp_credential: {tenant_id: "WbLcFd"})
 postshiba.delete_smtp_credential("NmQpXr", "RvWsXq")
+postshiba.enable_smtp_credential("NmQpXr", "RvWsXq")
 ```
 
 Webhooks
@@ -191,6 +296,7 @@ postshiba.get_webhook(2)
 postshiba.create_webhook(webhook_endpoint: {url: "https://hooks.example.com/capsule", event_types: ["delivered"], cluster_id: "NmQpXr"})
 postshiba.update_webhook(2, webhook_endpoint: {enabled: false, event_types: ["delivered", "bounce"]})
 postshiba.delete_webhook(2)
+postshiba.send_test_webhook("CdFgHj")
 ```
 
 Templates
@@ -214,6 +320,7 @@ postshiba.list_suppressions
 postshiba.create_suppression(suppression: {email: "blocked@example.com", tenant_id: "WbLcFd"})
 postshiba.import_suppressions(emails: ["blocked@example.com", "old@example.com"], tenant_id: "WbLcFd")
 postshiba.delete_suppression(7)
+postshiba.bulk_delete_suppressions(emails: ["blocked@example.com"], reason: "bounce", tenant_id: "WbLcFd", before: "2026-02-01T00:00:00Z")
 ```
 
 Firewall
@@ -223,6 +330,17 @@ postshiba.get_firewall
 postshiba.update_firewall(firewall: {enabled_checks: ["temp_providers"]})
 postshiba.add_firewall_entry(firewall_entry: {list: "deny", value: "mailinator.com"})
 postshiba.delete_firewall_entry(3)
+```
+
+ShieldShiba sites
+
+```ruby
+postshiba.list_shield_sites
+postshiba.get_shield_site("ShLdSt")
+postshiba.create_shield_site(shield_site: {name: "Signup", allowed_hostnames: "acme.com,app.acme.com", block_hosting: true, block_free_email: false})
+postshiba.update_shield_site("ShLdSt", shield_site: {block_free_email: true})
+postshiba.rotate_shield_site_secret("ShLdSt")
+postshiba.delete_shield_site("ShLdSt")
 ```
 
 ## Verify webhooks

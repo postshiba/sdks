@@ -53,7 +53,10 @@ if Code.ensure_loaded?(Swoosh.Adapter) do
     end
 
     defp format_mailbox(nil), do: nil
-    defp format_mailbox({name, address}) when is_binary(name) and name != "", do: "#{name} <#{address}>"
+
+    defp format_mailbox({name, address}) when is_binary(name) and name != "",
+      do: "#{name} <#{address}>"
+
     defp format_mailbox({_name, address}), do: address
     defp format_mailbox(address) when is_binary(address), do: address
 
@@ -61,7 +64,8 @@ if Code.ensure_loaded?(Swoosh.Adapter) do
       unique_args =
         headers
         |> Enum.find_value(fn {name, value} ->
-          if String.downcase(to_string(name)) == "x-capsule-unique-args", do: decode_unique_args(value)
+          if String.downcase(to_string(name)) == "x-capsule-unique-args",
+            do: decode_unique_args(value)
         end)
 
       kept =

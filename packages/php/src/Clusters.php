@@ -57,4 +57,14 @@ class Clusters
     {
         return $this->client->request('POST', '/api/v1/clusters/'.$id.'/cancel_boost');
     }
+
+    public function reactivate(string $id): mixed
+    {
+        return $this->client->request('POST', '/api/v1/clusters/'.$id.'/reactivate');
+    }
+
+    public function setAutoBoost(string $id, array $params): mixed
+    {
+        return $this->client->request('PATCH', '/api/v1/clusters/'.$id.'/auto_boost', $params);
+    }
 }

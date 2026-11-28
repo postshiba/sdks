@@ -41,6 +41,51 @@ Template send. Pass `--template` and `--var`. Skip `--html` and `--text`.
 postshiba send --from hello@mail.example.com --to you@example.com --template welcome --var name=Ada
 ```
 
+## Send in bulk
+
+`emails send-bulk` posts up to 1,000 `messages` in one request. Each message has `to`, optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.
+
+```sh
+postshiba emails send-bulk --data @invites.json
+postshiba emails list-bulk --reference invites-2026-11-28
+```
+
+`invites.json`:
+
+```json
+{
+  "from": "Party <hello@mail.example.com>",
+  "subject": "{{ name }}, you're invited",
+  "html": "<p>RSVP at {{ rsvp_url }}</p>",
+  "text": "RSVP at {{ rsvp_url }}",
+  "reply_to": "rsvp+{{ guest_id }}@inbox.example.com",
+  "headers": {
+    "List-Unsubscribe": "<{{ unsubscribe_url }}>",
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+  },
+  "unique_args": {
+    "event_id": "evt_1"
+  },
+  "reference": "invites-2026-11-28",
+  "messages": [
+    {
+      "to": "ada@example.com",
+      "name": "Ada",
+      "variables": {
+        "guest_id": "g1",
+        "rsvp_url": "https://example.com/r/g1",
+        "unsubscribe_url": "https://example.com/u/g1"
+      },
+      "unique_args": {
+        "invite_id": "inv_1"
+      }
+    }
+  ]
+}
+```
+
+`--cluster` sets `X-Capsule-Cluster-Id`. Bulk sends take no idempotency key. Set `reference`, and check `emails list-bulk --reference` before you retry a request that timed out.
+
 ## Resources
 
 ```
@@ -52,9 +97,24 @@ postshiba clusters list
 postshiba clusters get NmQpXr
 postshiba sending-domains create --data '{"name":"mail.example.com"}'
 postshiba messages download-attachment PqRzMn GxTyVu 1 --output photo.png
+postshiba outbound-messages raw OuTbMs --output receipt.eml
 ```
 
-`delete`, `suspend`, `release`, and `unassign` ask before they run. `--yes` skips the confirm. Plain mode needs `--yes`.
+`postshiba help` lists every resource and action. `postshiba help <resource>` shows ids and flags for each action.
+
+Some actions take query flags. Optional ones are in brackets in help. Booleans such as `--compare` and `--all` send `true`.
+
+```sh
+postshiba recipients get --email ada@example.com
+postshiba sending-domains can-i-send-this-result HsVtYk --token tok_cist
+postshiba outbound-messages list --q receipt --limit 25
+postshiba analytics get --since 2026-11-01 --until 2026-11-28 --compare
+postshiba support-tickets list --all
+```
+
+`recipients get` needs `--email` and `sending-domains can-i-send-this-result` needs `--token`. A flag the action does not take exits 2.
+
+`delete`, `suspend`, `release`, `unassign`, `cancel`, `rotate-secret`, `flush-queue`, `remove-ip`, `detach`, and `bulk-delete` ask before they run. `--yes` skips the confirm. Plain mode needs `--yes`.
 
 ## Plain mode
 

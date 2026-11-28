@@ -3,7 +3,7 @@
 import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { PostShibaError, request } from "./client.js";
-import { actionsFor, commands, findCommand, interpolatePath, resources } from "./commands.js";
+import { BOOLEAN_QUERY, actionsFor, commands, findCommand, interpolatePath, queryFlag, resources } from "./commands.js";
 import { readConfig, resolveCredentials } from "./config.js";
 import { createSendingDomainWizard } from "./domains.js";
 import { runDoctor, doctorLabel } from "./doctor.js";
@@ -50,7 +50,22 @@ const OPTIONS = {
   "idempotency-key": { type: /** @type {const} */ ("string") },
   global: { type: /** @type {const} */ ("boolean") },
   target: { type: /** @type {const} */ ("string") },
+  ...queryOptions(),
 };
+
+/**
+ * One flag per query parameter any command accepts, for example `--min-processed`.
+ */
+function queryOptions() {
+  /** @type {Record<string, { type: "string" | "boolean" }>} */
+  const out = {};
+  for (const name of new Set(commands.flatMap((item) => item.query))) {
+    out[queryFlag(name)] = { type: BOOLEAN_QUERY.has(name) ? "boolean" : "string" };
+  }
+  return out;
+}
+
+const QUERY_FLAGS = new Set(commands.flatMap((item) => item.query).map(queryFlag));
 
 export { commands, formatHelp };
 
@@ -311,6 +326,22 @@ async function resourceCommand(resource, rest, values, ctx) {
     throw new UsageError(`Unexpected extra argument ${ids[names.length]}`, { helpResource: resource });
   }
 
+  const accepted = new Set(row.query.map(queryFlag));
+  for (const flag of QUERY_FLAGS) {
+    if (values[flag] !== undefined && !accepted.has(flag)) {
+      throw new UsageError(`${resource} ${action} does not take --${flag}`, { helpResource: resource });
+    }
+  }
+  for (const name of row.required) {
+    const flag = queryFlag(name);
+    if (values[flag] !== undefined && values[flag] !== "") continue;
+    if (ctx.interactive && ctx.prompts) {
+      values = { ...values, [flag]: await ctx.prompts.text({ message: name }) };
+    } else {
+      throw new UsageError(`Missing --${flag}`, { helpResource: resource });
+    }
+  }
+
   const wizard =
     ctx.interactive &&
     resource === "sending-domains" &&
@@ -352,12 +383,17 @@ async function resourceCommand(resource, rest, values, ctx) {
     params[name] = ids[i];
   });
   const path = interpolatePath(row.path, params);
+  const query = queryString(row, values);
   const body = row.data ? await loadData(values.data, ctx.stdin) : undefined;
+  /** @type {Record<string, string>} */
+  const headers = {};
+  if (row.cluster && creds.clusterId) headers["X-Capsule-Cluster-Id"] = String(creds.clusterId);
   const result = await request({
     method: row.method,
-    url: `${creds.baseUrl}${path}`,
+    url: `${creds.baseUrl}${path}${query}`,
     apiKey: creds.apiKey,
     body,
+    headers,
     binary: row.binary,
     fetch: ctx.fetch,
   });
@@ -375,6 +411,22 @@ async function resourceCommand(resource, rest, values, ctx) {
   }
   writeJson(ctx.stdout, result);
   return 0;
+}
+
+/**
+ * Builds `?name=value&...` from the query flags the caller set, in the row's order.
+ * @param {import("./commands.js").CommandRow} row
+ * @param {Record<string, any>} values
+ */
+function queryString(row, values) {
+  const search = new URLSearchParams();
+  for (const name of row.query) {
+    const value = values[queryFlag(name)];
+    if (value === undefined) continue;
+    search.append(name, typeof value === "boolean" ? String(value) : value);
+  }
+  const text = search.toString();
+  return text ? `?${text}` : "";
 }
 
 /**

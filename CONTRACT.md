@@ -265,4 +265,4 @@ Idiomatic names:
 - Hex `postshiba`
 - pub `postshiba`
 
-Version `0.1.0`. Do not publish.
+Language clients, the CLI, and the skills plugin are at `0.2.0`. The Convex, Inngest, Trigger.dev, and WordPress adapters stay at `0.1.0`. Packages never publish themselves: releases go through `script/split-push` and `script/npm-publish` from `main`.

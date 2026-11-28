@@ -1,7 +1,7 @@
 {
   "name": "postshiba",
   "displayName": "PostShiba",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Manage PostShiba email infrastructure and transactional sending through the PostShiba MCP server.",
   "author": {
     "name": "PostShiba"

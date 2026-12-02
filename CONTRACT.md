@@ -220,6 +220,7 @@ Optional. The HTTP client must import without the framework installed.
 - PHP: Laravel mailer transport `postshiba` and a Symfony Mailer transport.
 - Ruby: ActionMailer delivery method `:postshiba`.
 - Elixir: `PostShiba.Swoosh.Adapter`.
+- Laravel for Rust: mail driver `postshiba` in its own package, `packages/laravel-rust`. It sends with Laravel's HTTP client, not the blocking `postshiba` crate, and has its own small client instead of a method per operation. With a cluster and a team id it calls `emails.sendOnCluster` with the email's id as the `Idempotency-Key`.
 
 Adapters call `emails.send`.
 
@@ -241,7 +242,7 @@ Sections, in order:
 
 The Errors and throttling section has a typed error snippet, then a throttling paragraph. A `429` with `error` `throttled` is the hourly send cap. Do not retry that send immediately. Wait until the next hour. Mail adapters do not delay. Catch `throttled` in queued jobs before sending again. Use this package's real exception name. Do not invent `RateLimitExceeded` or a retry-delay env var.
 
-Not published yet. Do not add badges that imply a registry version.
+Not published yet, except the npm packages and the `postshiba-laravel` crate. Do not add badges that imply a registry version to any other package.
 
 ## Package layout
 
@@ -261,8 +262,9 @@ Idiomatic names:
 - Go module `github.com/postshiba/postshiba-go` (the mirror of `packages/go`)
 - Maven `com.postshiba:postshiba`
 - crate `postshiba`
+- crate `postshiba-laravel` (Laravel for Rust driver, on crates.io)
 - NuGet `PostShiba`
 - Hex `postshiba`
 - pub `postshiba`
 
-Language clients, the CLI, and the skills plugin are at `0.2.0`. The Convex, Inngest, Trigger.dev, and WordPress adapters stay at `0.1.0`. Packages never publish themselves: releases go through `script/split-push` and `script/npm-publish` from `main`.
+Language clients, the CLI, and the skills plugin are at `0.2.0`. The Convex, Inngest, Trigger.dev, WordPress, and Laravel for Rust adapters stay at `0.1.0`. Packages never publish themselves: releases go through `script/split-push`, `script/npm-publish`, and `script/crate-publish` from `main`.

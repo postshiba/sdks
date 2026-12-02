@@ -38,6 +38,7 @@ packages/java/target/
 packages/java/.mvn/wrapper/maven-wrapper.jar
 
 packages/rust/target/
+packages/laravel-rust/target/
 
 packages/dotnet/**/bin/
 packages/dotnet/**/obj/

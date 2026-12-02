@@ -1,0 +1,36 @@
+[package]
+name = "postshiba-laravel"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+authors = ["PostShiba <support@postshiba.com>"]
+license = "MIT"
+description = "PostShiba mail driver for Laravel for Rust: send email through PostShiba, call the API, and receive verified delivery webhooks."
+homepage = "https://postshiba.com"
+repository = "https://github.com/postshiba/postshiba-laravel-rust"
+documentation = "https://docs.rs/postshiba-laravel"
+readme = "README.md"
+keywords = ["postshiba", "laravel", "email", "mail", "webhooks"]
+categories = ["email", "web-programming"]
+include = ["/src", "/README.md", "/CHANGELOG.md", "/LICENSE"]
+
+[lib]
+name = "postshiba_laravel"
+
+[dependencies]
+# Renamed to `laravel`, which the framework's macros expect. Default features stay off so the
+# driver doesn't force Inertia and MiniJinja onto an application.
+laravel = { package = "laravel-rust", version = "0.1.4", default-features = false }
+base64 = "0.22"
+hmac = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+thiserror = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"

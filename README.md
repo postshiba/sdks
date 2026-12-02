@@ -5,7 +5,7 @@
 
 HTTP clients and mail adapters for the PostShiba API.
 
-This repo is the write target. Language repos under [postshiba](https://github.com/orgs/postshiba/repositories) are one-way mirrors. JavaScript packages are on npm under [@postshiba](https://www.npmjs.com/org/postshiba). Other languages install from GitHub.
+This repo is the write target. Language repos under [postshiba](https://github.com/orgs/postshiba/repositories) are one-way mirrors. JavaScript packages are on npm under [@postshiba](https://www.npmjs.com/org/postshiba). The Laravel for Rust driver is on crates.io as [postshiba-laravel](https://crates.io/crates/postshiba-laravel). Other languages install from GitHub.
 
 ```sh
 script/split-push
@@ -27,6 +27,7 @@ Creates missing repos when `CREATE_REPOS=1` and `gh` can write to the `postshiba
 - [Go](https://github.com/postshiba/postshiba-go) ([source](packages/go/README.md))
 - [Java](https://github.com/postshiba/postshiba-java) ([source](packages/java/README.md))
 - [Rust](https://github.com/postshiba/postshiba-rust) ([source](packages/rust/README.md))
+- [Laravel for Rust](https://github.com/postshiba/postshiba-laravel-rust) ([source](packages/laravel-rust/README.md)) mail driver. Webhook events included.
 - [.NET](https://github.com/postshiba/postshiba-dotnet) ([source](packages/dotnet/README.md))
 - [Elixir](https://github.com/postshiba/postshiba-elixir) ([source](packages/elixir/README.md), Swoosh included)
 - [Dart](https://github.com/postshiba/postshiba-dart) ([source](packages/dart/README.md))
@@ -42,7 +43,7 @@ The Inngest and Trigger.dev packages wrap that same cluster send. Inngest uses `
 
 Failed REST calls raise a typed error with `error`, `field`, and `message`. A `429` with `error` `throttled` is the cluster hourly send limit. Do not retry that send immediately. Wait until the next hour. Each language README has the catch shape.
 
-Mail adapters live in the language package. They call `emails.send`. The core client loads without Rails, Laravel, Django, Nest, or Swoosh. The WordPress plugin replaces wp_mail and lives in its own package.
+Mail adapters live in the language package. They call `emails.send`. The core client loads without Rails, Laravel, Django, Nest, or Swoosh. The Laravel for Rust driver is its own package, because it sends with Laravel's async HTTP client instead of the blocking Rust client. The WordPress plugin replaces wp_mail and lives in its own package.
 
 ## Publishing
 
@@ -55,6 +56,15 @@ script/npm-publish --publish
 ```
 
 `script/npm-check` builds each package, packs it, and imports the tarball from a fresh Node project. `script/npm-publish` runs that check, then prints what it would publish. Pass `--publish` only from a clean `main` after `npm whoami`. Already-published versions are skipped.
+
+The Laravel for Rust driver publishes to crates.io as `postshiba-laravel`.
+
+```sh
+script/crate-publish
+script/crate-publish --publish
+```
+
+`script/crate-publish` runs fmt, clippy, and the tests, then packages the crate and builds it from the package without uploading. Pass `--publish` only from a clean `main` after `cargo login`. An already-published version is skipped. It needs Rust 1.99 or later, as Laravel for Rust does.
 
 ## Testing
 

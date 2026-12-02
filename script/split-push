@@ -32,6 +32,7 @@ packages=(
   "go:postshiba-go"
   "java:postshiba-java"
   "rust:postshiba-rust"
+  "laravel-rust:postshiba-laravel-rust"
   "dotnet:postshiba-dotnet"
   "elixir:postshiba-elixir"
   "dart:postshiba-dart"
@@ -92,6 +93,8 @@ for pair in "${packages[@]}"; do
     desc="PostShiba Convex component. Mirror of $ORG/sdks packages/convex. Open PRs on $ORG/sdks."
   elif [[ "$dir" == "inngest" ]]; then
     desc="PostShiba Inngest adapter. Mirror of $ORG/sdks packages/inngest. Open PRs on $ORG/sdks."
+  elif [[ "$dir" == "laravel-rust" ]]; then
+    desc="PostShiba mail driver for Laravel for Rust. Mirror of $ORG/sdks packages/laravel-rust. Open PRs on $ORG/sdks."
   elif [[ "$dir" == "trigger" ]]; then
     desc="PostShiba Trigger.dev adapter. Mirror of $ORG/sdks packages/trigger. Open PRs on $ORG/sdks."
   else

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Dry-run (default) or publish the Laravel for Rust driver to crates.io.
+# Never publishes unless you pass --publish. The human publishes.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+dir="$root/packages/laravel-rust"
+
+do_publish=0
+if [[ "${1:-}" == "--publish" ]]; then
+  do_publish=1
+elif [[ $# -gt 0 ]]; then
+  echo "usage: script/crate-publish [--publish]"
+  exit 1
+fi
+
+cd "$dir"
+name="$(sed -n 's/^name = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+
+echo "==> check $name@$version"
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+
+if [[ "$do_publish" -eq 1 ]]; then
+  branch="$(git rev-parse --abbrev-ref HEAD)"
+  if [[ "$branch" != "main" ]]; then
+    echo "publish from main (on $branch)"
+    exit 1
+  fi
+  if [[ -n "$(git status --porcelain)" ]]; then
+    echo "git tree is dirty; commit or stash before publishing"
+    exit 1
+  fi
+fi
+
+status="$(curl -s -o /dev/null -w '%{http_code}' -A "postshiba-sdks" "https://crates.io/api/v1/crates/$name/$version")"
+if [[ "$status" == "200" ]]; then
+  echo "skip $name@$version (already published)"
+  exit 0
+fi
+
+echo "publish $name@$version from packages/laravel-rust"
+if [[ "$do_publish" -eq 1 ]]; then
+  cargo publish --locked
+  echo "crate-publish passed"
+else
+  cargo publish --dry-run --locked --allow-dirty
+  echo "crate-publish dry run passed"
+fi

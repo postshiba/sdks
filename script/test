@@ -47,6 +47,7 @@ else
   missing java
 fi
 if [[ -d "$root/packages/rust" ]]; then run rust cargo test; else missing rust; fi
+if [[ -d "$root/packages/laravel-rust" ]]; then run laravel-rust cargo test --locked; else missing laravel-rust; fi
 if [[ -d "$root/packages/dotnet" ]]; then run dotnet dotnet test --nologo; else missing dotnet; fi
 if [[ -d "$root/packages/elixir" ]]; then run elixir mix test; else missing elixir; fi
 if [[ -d "$root/packages/dart" ]]; then

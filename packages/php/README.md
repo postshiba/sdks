@@ -105,7 +105,7 @@ $client->emails->getBulk("bLkSnD");
 
 ## Mail adapter
 
-The HTTP client loads without Laravel or Symfony. Adapters live in optional files and call `emails.send` without a cluster id. Call `$client->emails->send($params, 'NmQpXr')` yourself to pin a cluster.
+The HTTP client loads without Laravel or Symfony. Adapters live in optional files and call `emails.send` unless you give them a cluster id.
 
 ### Laravel
 
@@ -143,6 +143,16 @@ Mail::raw('hello from PostShiba', function ($message) {
 ```
 
 The package registers `PostShiba\Laravel\PostShibaServiceProvider` through Composer.
+
+Set `cluster` on the mailer to send on that cluster with `sendOnCluster`. An `Idempotency-Key` header on the message then becomes the request's idempotency key. It is never sent to the recipient. After a send, the message id is PostShiba's, and skipped addresses are in the message's `X-PostShiba-Suppressed` header.
+
+```php
+// config/mail.php
+'postshiba' => [
+    'transport' => 'postshiba',
+    'cluster' => env('POSTSHIBA_CLUSTER_ID'),
+],
+```
 
 ### Symfony Mailer
 

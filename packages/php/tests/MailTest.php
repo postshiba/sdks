@@ -11,6 +11,23 @@ use Symfony\Component\Mime\Email;
 
 final class MailTest extends TestCase
 {
+    public function testTransportSendsOnTheConfiguredCluster(): void
+    {
+        $http = new FakeHttp();
+        $http->enqueueJson(201, ['queued' => true, 'message_id' => 'abc@capsule.test', 'suppressed' => ['blocked@example.com']]);
+        $transport = new Transport(new PostShiba('tok_test', 'https://api.example.test', 'KjkAJW', $http), 'NmQpXr');
+        $email = (new Email())->from('hello@mail.example.com')->to('you@example.com', 'blocked@example.com')->text('hello');
+        $email->getHeaders()->addTextHeader('Idempotency-Key', 'welcome/42');
+
+        $sent = $transport->send($email);
+
+        $this->assertStringEndsWith('/api/v1/teams/KjkAJW/clusters/NmQpXr/sends', $http->last()['url']);
+        $this->assertSame('welcome/42', $http->last()['headers']['Idempotency-Key']);
+        $this->assertArrayNotHasKey('headers', json_decode($http->last()['body'], true));
+        $this->assertSame('abc@capsule.test', $sent->getMessageId());
+        $this->assertSame('blocked@example.com', $sent->getOriginalMessage()->getHeaders()->get('X-PostShiba-Suppressed')->getBodyAsString());
+    }
+
     public function testMapperSendsToFromSubjectHtmlTextAttachments(): void
     {
         $http = new FakeHttp();

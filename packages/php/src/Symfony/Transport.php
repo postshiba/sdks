@@ -24,6 +24,7 @@ class Transport extends AbstractTransport
         'feedback-id',
         'from',
         'host',
+        'idempotency-key',
         'keep-alive',
         'mime-version',
         'proxy-authenticate',
@@ -46,7 +47,7 @@ class Transport extends AbstractTransport
         'x-report-abuse',
     ];
 
-    public function __construct(private PostShiba $client)
+    public function __construct(private PostShiba $client, private ?string $cluster = null)
     {
         parent::__construct();
     }
@@ -54,7 +55,20 @@ class Transport extends AbstractTransport
     protected function doSend(SentMessage $message): void
     {
         $email = MessageConverter::toEmail($message->getOriginalMessage());
-        $this->client->emails->send(self::map($email));
+        $payload = self::map($email);
+        $key = $email->getHeaders()->get('Idempotency-Key')?->getBodyAsString();
+
+        $response = $this->cluster
+            ? $this->client->emails->sendOnCluster($this->cluster, $payload, $key)
+            : $this->client->emails->send($payload);
+
+        if (is_array($response) && is_string($response['message_id'] ?? null) && $response['message_id'] !== '') {
+            $message->setMessageId($response['message_id']);
+        }
+
+        if ($suppressed = $response['suppressed'] ?? null) {
+            $email->getHeaders()->addTextHeader('X-PostShiba-Suppressed', implode(', ', $suppressed));
+        }
     }
 
     /**

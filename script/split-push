@@ -32,6 +32,7 @@ packages=(
   "go:postshiba-go"
   "java:postshiba-java"
   "rust:postshiba-rust"
+  "blood:postshiba-blood"
   "laravel-rust:postshiba-laravel-rust"
   "dotnet:postshiba-dotnet"
   "elixir:postshiba-elixir"

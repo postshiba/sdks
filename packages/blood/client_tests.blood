@@ -1,0 +1,113 @@
+namespace postshiba
+
+priv fn fixture(name: str) -> str needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text("../../fixtures/catalog/$name.json") ?? ""
+    assert !text.is_empty()
+    text
+}
+
+priv fn array(item: str) -> str { "[$item]" }
+
+priv fn sandbox_body() -> str needs { std.sys.Fs } {
+    fixture("email_send_request").replace("\"tenant\":", "\"sandbox\": true, \"tenant\":")
+}
+
+priv fn test_client() -> PostShiba {
+    let client = PostShiba.new("test-token")
+    client.team_id = "KjkAJW"
+    client.base_url = "https://sdk.test/"
+    client
+}
+
+priv fn stub(method: http.Method, path: str, status: u16, body: str) -> http.ClientStubConfig {
+    http.ClientStubConfig.empty().with_route(http.StubRoute.text(method, .Url { url: "https://sdk.test$path" }, status, body))
+}
+
+test "verify webhook over the unmodified body" {
+    let data = provide { std.sys.Host } { fixture("webhook_verify") }
+    let cursor = std.json.Cursor.new(data)
+    let secret = cursor.str_or("secret", "") ?? ""
+    let time = cursor.str_or("timestamp", "") ?? ""
+    let body = cursor.str_or("body", "") ?? ""
+    let signature = cursor.str_or("signature", "") ?? ""
+    let event = Webhook { timestamp: time, raw_body: body, signature: signature }
+    assert event.verify(secret)
+    event.raw_body.push(" ")
+    assert !event.verify(secret)
+    event.signature = "sha256=invalid"
+    assert !event.verify(secret)
+}
+
+test "template and cluster header on the standard send path" {
+    provide { std.sys.Host } {
+        let body = fixture("email_send_template_request")
+        let reply = fixture("email_send_template_response")
+        let req = request(test_client(), .Post, "/api/v1/emails", Options { body: .Some(body.clone()), cluster_id: "NmQpXr" }) ?? http.ClientRequest.get("")
+        assert req.headers.get("Authorization") == .Some("Bearer test-token")
+        assert req.headers.get("X-Capsule-Cluster-Id") == .Some("NmQpXr")
+        assert !req.headers.contains("Idempotency-Key")
+        assert req.body == .Json { data: body.clone() }
+        provide { http.Client.Stub(stub(.Post, "/api/v1/emails", 200, reply)) } {
+            assert (test_client().emails_send(body, "NmQpXr") ?? "") == reply
+        }
+    }
+}
+
+test "sandbox and idempotency header" {
+    let body = provide { std.sys.Host } { sandbox_body() }
+    let req = request(test_client(), .Post, "/api/v1/teams/KjkAJW/clusters/NmQpXr/sends", Options { body: .Some(body.clone()), idempotency_key: "key" }) ?? http.ClientRequest.get("")
+    assert req.headers.get("Idempotency-Key") == .Some("key")
+    assert !req.headers.contains("X-Capsule-Cluster-Id")
+    assert req.body == .Json { data: body.clone() }
+    assert std.json.Cursor.new(body).bool_or("sandbox", false) ?? false
+}
+
+test "typed API failures" {
+    provide { std.sys.Host } {
+        let statuses: Vec<u16> = [403, 422]
+        for status in statuses {
+            let reply = fixture("error_$status")
+            let data = std.json.Cursor.new(reply)
+            provide { http.Client.Stub(stub(.Post, "/api/v1/emails", status, reply)) } {
+                let result = try {
+                    let _ = test_client().emails_send(fixture("email_send_request"))?
+                    false
+                } catch {
+                    ApiError { status: code, error, field, message } =>
+                        code == status && error == (data.str_or("error", "") ?? "") &&
+                        field == (data.str_or("field", "") ?? "") &&
+                        message == (data.str_or("message", "") ?? ""),
+                    _ => { assert false; false },
+                }
+                assert result
+            }
+        }
+    }
+}
+
+test "reject missing team before transport" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        let missing = try {
+            let _ = PostShiba.new("key").clusters_list()?
+            false
+        } catch {
+            InvalidRequest.MissingTeam => true,
+            _ => { assert false; false },
+        }
+        assert missing
+    }
+}
+
+test "query values and alias segments are encoded" {
+    provide { http.Client.Stub(stub(.Get, "/api/v1/teams/KjkAJW/outbound_messages?q=a%2Bb%20%26&limit=3", 200, "[]")) } {
+        assert (test_client().outbound_messages_list(.Some("a+b &"), .None, .Some(3)) ?? "") == "[]"
+    }
+    provide { http.Client.Stub(stub(.Get, "/api/v1/templates/a%2Fb", 200, "{}")) } {
+        assert (test_client().templates_get("a/b") ?? "") == "{}"
+    }
+}
+
+test "private fields fail closed" {
+    assert !(safe_json(std.json.Cursor.new("[{\"nested\":{\"dkim_private_key\":\"\"}}]")) ?? true)
+    assert !(safe_json(std.json.Cursor.new("{\"provider_resources\":null}")) ?? true)
+}

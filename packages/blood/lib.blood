@@ -1,0 +1,141 @@
+namespace postshiba
+
+pub struct PostShiba {
+    priv api_key: str,
+    pub base_url: str = "https://app.postshiba.com",
+    pub team_id: str = "",
+}
+
+pub fn PostShiba.new(api_key: str) -> PostShiba {
+    PostShiba { api_key: api_key.clone() }
+}
+
+pub struct ApiError {
+    pub status: u16,
+    pub error: str,
+    pub field: str,
+    pub message: str,
+}
+
+@derive(Copy)
+pub enum InvalidRequest {
+    MissingTeam,
+    InvalidId,
+    MissingQuery,
+    InvalidBody,
+    InvalidIndex,
+}
+
+@derive(Copy)
+pub struct InvalidResponse {}
+
+priv fn encode(value: str) -> str {
+    let hex = "0123456789ABCDEF"
+    let out = std.bytes.Bytes.new()
+    for i in 0..value.len() {
+        let b = value.byte(i)
+        if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') ||
+            (b >= '0' && b <= '9') || b == '-' || b == '.' || b == '_' || b == '~' {
+            out.push_byte(b)
+        } else {
+            out.push_byte('%')
+            out.push_byte(hex.byte(b.to_u64() / 16))
+            out.push_byte(hex.byte(b.to_u64() % 16))
+        }
+    }
+    out.to_str() ?? ""
+}
+
+priv fn segment(id: str) -> str fails { InvalidRequest } {
+    if id.is_empty() || id == "." || id == ".." { fail .InvalidId }
+    encode(id)
+}
+
+priv fn team(client: PostShiba) -> str fails { InvalidRequest } {
+    if client.team_id.is_empty() { fail .MissingTeam }
+    segment(client.team_id)?
+}
+
+priv struct Options {
+    pub body: Option<str> = .None,
+    pub cluster_id: str = "",
+    pub idempotency_key: str = "",
+}
+
+priv fn request(client: PostShiba, method: http.Method, path: str, options: Options) -> http.ClientRequest fails { http.InvalidHeader, InvalidRequest } {
+    let base = client.base_url.clone()
+    if base.ends_with("/") { base = base[0..base.len() - 1].clone() }
+    let req = http.ClientRequest.new(method, "$base$path").with_bearer(client.api_key)?
+    req.headers.set("Accept", "application/json")?
+    if !options.cluster_id.is_empty() {
+        req.headers.set("X-Capsule-Cluster-Id", options.cluster_id)?
+    }
+    if !options.idempotency_key.is_empty() {
+        req.headers.set("Idempotency-Key", options.idempotency_key)?
+    }
+    if options.body is .Some(data) {
+        let cursor = std.json.Cursor.new(data)
+        if !((cursor.kind() ?? .Null) is .Object) { fail .InvalidBody }
+        cursor.skip_value() catch { std.json.Bad { .. } => fail .InvalidBody }
+        if !cursor.at_end() { fail .InvalidBody }
+        return req.with_json_body(data)
+    }
+    req
+}
+
+priv fn execute(req: http.ClientRequest) -> http.ClientResponse needs { http.Client } fails { ApiError, http.ClientError } {
+    let response = http.Client.execute(req)?
+    if !response.is_ok() {
+        let data = std.json.Cursor.new(response.bytes())
+        fail ApiError {
+            status: response.status,
+            error: data.str_or("error", "") ?? "",
+            field: data.str_or("field", "") ?? "",
+            message: data.str_or("message", "") ?? "",
+        }
+    }
+    response
+}
+
+// Reject the whole response if a server returns a private field, even inside a list.
+priv fn safe_json(value: std.json.Cursor) -> bool fails { std.json.Bad } {
+    let cursor = value
+    match cursor.kind()? {
+        .Object => {
+            if cursor.get_field("dkim_private_key")?.is_some() || cursor.get_field("provider_resources")?.is_some() { return false }
+            while cursor.next_field()? is .Some(item) {
+                if !safe_json(item.value)? { return false }
+            }
+        },
+        .Array => {
+            while cursor.next_elem()? is .Some(item) {
+                if !safe_json(item)? { return false }
+            }
+        },
+        _ => (),
+    }
+    true
+}
+
+priv fn json_response(req: http.ClientRequest) -> str needs { http.Client } fails { ApiError, http.ClientError, InvalidResponse } {
+    let text = execute(req)?.text()?
+    if text.is_empty() { return "{}" }
+    let cursor = std.json.Cursor.new(text)
+    cursor.skip_value() catch { std.json.Bad { .. } => fail InvalidResponse {} }
+    if !cursor.at_end() || !(safe_json(std.json.Cursor.new(text)) ?? false) { fail InvalidResponse {} }
+    text
+}
+
+pub struct Webhook {
+    pub timestamp: str,
+    pub raw_body: str,
+    pub signature: str,
+}
+
+pub fn Webhook.verify(event: Webhook, secret: str) -> bool {
+    let signature = event.signature
+    let tag = if signature.starts_with("sha256=") { signature[7..signature.len()].clone() } else { signature.clone() }
+    if tag.len() != 64 || secret.is_empty() { return false }
+    let bytes = std.text.from_hex(tag) catch { std.Malformed { .. } => return false }
+    std.crypto.hmac_sha256_verify(secret, "${event.timestamp}.${event.raw_body}", bytes)
+}

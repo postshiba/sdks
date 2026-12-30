@@ -151,6 +151,7 @@ export const commands = [
     columns: ["id", "from", "subject", "drain_status"],
   }),
   row("messages", "get", "GET", "/api/v1/inboxes/:inboxId/inbound_messages/:id"),
+  row("messages", "update", "PATCH", "/api/v1/inboxes/:inboxId/inbound_messages/:id", { data: true }),
   row("messages", "download-attachment", "GET", "/api/v1/inboxes/:inboxId/inbound_messages/:id/attachments/:index", {
     binary: true,
   }),

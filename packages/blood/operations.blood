@@ -201,6 +201,11 @@ pub fn PostShiba.messages_get(client: PostShiba, inbox_id: str, id: str) -> str 
     json_response(req)?
 }
 
+pub fn PostShiba.messages_update(client: PostShiba, inbox_id: str, id: str, body: str) -> str needs { http.Client } fails { InvalidRequest, http.InvalidHeader, http.ClientError, ApiError, InvalidResponse } {
+    let req = request(client, .Patch, "/api/v1/inboxes/${segment(inbox_id)?}/inbound_messages/${segment(id)?}", Options { body: .Some(body.clone()) })?
+    json_response(req)?
+}
+
 pub fn PostShiba.messages_download_attachment(client: PostShiba, inbox_id: str, id: str, index: u64) -> Vec<u8> needs { http.Client } fails { InvalidRequest, http.InvalidHeader, http.ClientError, ApiError } {
     if index == 0 { fail .InvalidIndex }
     let req = request(client, .Get, "/api/v1/inboxes/${segment(inbox_id)?}/inbound_messages/${segment(id)?}/attachments/${index}", Options {})?

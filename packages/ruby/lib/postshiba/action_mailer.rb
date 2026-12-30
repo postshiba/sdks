@@ -111,12 +111,24 @@ module PostShiba
         if mail.multipart?
           bodies["text"] = mail.text_part.decoded if mail.text_part
           bodies["html"] = mail.html_part.decoded if mail.html_part
+          calendars = mail.all_parts.select { |part| part.mime_type == "text/calendar" && !part.attachment? }
+          raise ArgumentError, "Only one calendar alternative is supported" if calendars.size > 1
+
+          bodies["calendar"] = calendar_from(calendars.first) if calendars.any?
+        elsif mail.mime_type == "text/calendar"
+          bodies["calendar"] = calendar_from(mail)
         elsif mail.mime_type == "text/html"
           bodies["html"] = mail.body.decoded
         else
           bodies["text"] = mail.body.decoded
         end
         bodies
+      end
+
+      def calendar_from(part)
+        content = part.decoded
+        method = part.content_type_parameters["method"] || content[/^METHOD:([a-z]+)\r?$/i, 1]
+        {"method" => method&.upcase, "content" => content}
       end
 
       def attachments_from(mail)

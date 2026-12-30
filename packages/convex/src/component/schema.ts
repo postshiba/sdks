@@ -3,6 +3,7 @@ import { v } from 'convex/values';
 
 import {
   vEventType,
+  vCalendar,
   vOptions,
   vPriority,
   vStatus,
@@ -43,6 +44,7 @@ export default defineSchema({
     ),
     uniqueArgs: v.optional(vUniqueArgs),
     tenant: v.optional(v.string()),
+    calendar: v.optional(vCalendar),
     attachments: v.optional(
       v.array(
         v.object({

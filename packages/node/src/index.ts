@@ -2,6 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type Id = string;
 export type Json = Record<string, unknown>;
+export type SendCalendar = { method: "REQUEST" | "CANCEL" | "REPLY"; content: string };
+export type SendRequest = Json & { calendar?: SendCalendar };
 
 export type PostShibaOptions = {
   baseUrl?: string;
@@ -157,13 +159,13 @@ export class PostShiba {
   };
 
   readonly emails = {
-    send: (body: Json, options: SendOptions = {}) =>
+    send: (body: SendRequest, options: SendOptions = {}) =>
       this.request("POST", "/api/v1/emails", { body, headers: clusterHeaders(options) }),
     sendBulk: (body: Json, options: SendOptions = {}) =>
       this.request("POST", "/api/v1/emails/bulk", { body, headers: clusterHeaders(options) }),
     listBulk: (options: BulkListOptions = {}) => this.request("GET", "/api/v1/emails/bulk", { query: options }),
     getBulk: (id: Id) => this.request("GET", `/api/v1/emails/bulk/${id}`),
-    sendOnCluster: (clusterId: Id, body: Json, options: ClusterSendOptions = {}) => {
+    sendOnCluster: (clusterId: Id, body: SendRequest, options: ClusterSendOptions = {}) => {
       const payload = options.sandbox ? { ...body, sandbox: true } : body;
       const headers: Record<string, string> = {};
       if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;

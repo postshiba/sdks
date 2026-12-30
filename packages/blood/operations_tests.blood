@@ -401,6 +401,16 @@ test "messages.get" {
     }
 }
 
+test "messages.update" {
+    provide { std.sys.Host } {
+        let reply = fixture("message_show")
+        provide { http.Client.Stub(stub(.Patch, "/api/v1/inboxes/PqRzMn/inbound_messages/TpLmQr", 200, reply)) } {
+            let actual = test_client().messages_update("PqRzMn", "TpLmQr", fixture("message_update_request")) ?? ""
+            assert actual == reply
+        }
+    }
+}
+
 test "messages.downloadAttachment" {
     provide { std.sys.Host } {
         let reply = "attachment"

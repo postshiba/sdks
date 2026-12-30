@@ -8,9 +8,49 @@ use PostShiba\PostShiba;
 use PostShiba\Symfony\Transport;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Message;
+use Symfony\Component\Mime\Part\DataPart;
+use Symfony\Component\Mime\Part\Multipart\AlternativePart;
+use Symfony\Component\Mime\Part\Multipart\MixedPart;
+use Symfony\Component\Mime\Part\TextPart;
 
 final class MailTest extends TestCase
 {
+    public function testLaravelTransportPreservesNestedSymfonyCalendar(): void
+    {
+        $ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nEND:VCALENDAR\r\n";
+        $email = (new Email())->from('hello@mail.example.com')->to('you@example.com');
+        $calendar = new TextPart($ics, 'utf-8', 'calendar');
+        $body = new MixedPart(
+            new AlternativePart(new TextPart('Meeting'), new TextPart('<p>Meeting</p>', 'utf-8', 'html'), $calendar),
+            new DataPart($ics, 'other.ics', 'text/calendar')
+        );
+        $http = new FakeHttp();
+        $http->enqueueJson(201, ['queued' => true]);
+        $transport = new \PostShiba\Laravel\Transport(new PostShiba('tok_test', 'https://api.example.test', 'KjkAJW', $http));
+        $transport->send(new Message($email->getHeaders(), $body));
+        $payload = json_decode($http->last()['body'], true);
+        $this->assertSame(['method' => 'REQUEST', 'content' => $ics], $payload['calendar']);
+        $this->assertSame('<p>Meeting</p>', $payload['html']);
+        $this->assertSame(['other.ics'], array_column($payload['attachments'], 'filename'));
+    }
+
+    public function testSendsCalendarAlternativeAndKeepsFile(): void
+    {
+        $ics = "BEGIN:VCALENDAR\r\nMETHOD:CANCEL\r\nEND:VCALENDAR\r\n";
+        $email = (new Email())->from('hello@mail.example.com')->to('you@example.com');
+        $email->attach($ics, 'other.ics', 'text/calendar');
+        $email->setBody(new AlternativePart(new TextPart('Meeting'), new TextPart($ics, 'utf-8', 'calendar')));
+        $http = new FakeHttp();
+        $http->enqueueJson(201, ['queued' => true]);
+        $transport = new Transport(new PostShiba('tok_test', 'https://api.example.test', 'KjkAJW', $http));
+        $transport->send($email);
+        $payload = json_decode($http->last()['body'], true);
+        $this->assertSame(['method' => 'CANCEL', 'content' => $ics], $payload['calendar']);
+        $this->assertSame('Meeting', $payload['text']);
+        $this->assertSame(['other.ics'], array_column($payload['attachments'], 'filename'));
+    }
+
     public function testTransportSendsOnTheConfiguredCluster(): void
     {
         $http = new FakeHttp();

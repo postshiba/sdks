@@ -64,6 +64,31 @@ $client->emails->send([
 ]);
 ```
 
+### Send a calendar invitation
+
+Match `method` to the iCalendar `METHOD`: `REQUEST` for invitations and updates, `CANCEL` for cancellations, or `REPLY` for RSVPs. Use UTF-8 text.
+
+```php
+$ics = file_get_contents('invite.ics');
+$client->emails->send([
+    'from' => 'hello@mail.example.com', 'to' => ['you@example.com'],
+    'subject' => 'Team meeting', 'text' => 'Join us for the team meeting.',
+    'calendar' => ['method' => 'REQUEST', 'content' => $ics],
+]);
+```
+
+The Symfony and Laravel transports recognize a `text/calendar` body. On a Symfony `Email` (or inside Laravel's `withSymfonyMessage` callback), set the alternatives together. Calling `attach()` creates a downloadable file.
+
+```php
+use Symfony\Component\Mime\Part\Multipart\AlternativePart;
+use Symfony\Component\Mime\Part\TextPart;
+
+$email->setBody(new AlternativePart(
+    new TextPart('Join us for the team meeting.'),
+    new TextPart($ics, 'utf-8', 'calendar'),
+));
+```
+
 ### Send in bulk
 
 Send up to 1,000 `messages` in one request. Each has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.

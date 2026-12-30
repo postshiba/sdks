@@ -1,5 +1,7 @@
 import base64
 import json
+import re
+from email.message import Message
 
 from django.core.mail.backends.base import BaseEmailBackend
 
@@ -43,14 +45,23 @@ UNIQUE_ARGS_HEADER = "x-capsule-unique-args"
 
 def email_payload(message):
     html = None
+    calendar = None
     text = message.body
-    if getattr(message, "content_subtype", "plain") == "html":
+    subtype = getattr(message, "content_subtype", "plain")
+    if subtype == "html":
         html = message.body
         text = None
+    elif subtype == "calendar":
+        calendar = _calendar(message.body, "text/calendar")
+        text = None
     for content, mimetype in getattr(message, "alternatives", []) or []:
-        if mimetype == "text/html":
+        media_type = mimetype.partition(";")[0].lower().strip()
+        if media_type == "text/html" and html is None:
             html = content
-            break
+        elif media_type == "text/calendar":
+            if calendar is not None:
+                raise ValueError("Only one calendar body is supported")
+            calendar = _calendar(content, mimetype)
     extra = dict(getattr(message, "extra_headers", None) or {})
     unique_args = _unique_args(extra)
     headers = {
@@ -66,6 +77,8 @@ def email_payload(message):
         "html": html,
         "attachments": _attachments(message),
     }
+    if calendar is not None:
+        out["calendar"] = calendar
     cc = list(message.cc or [])
     if cc:
         out["cc"] = cc
@@ -79,6 +92,20 @@ def email_payload(message):
     if unique_args:
         out["unique_args"] = unique_args
     return out
+
+
+def _calendar(content, mimetype):
+    part = Message()
+    part["Content-Type"] = mimetype
+    if isinstance(content, bytes):
+        content = content.decode("utf-8")
+    method = part.get_param("method")
+    if not method:
+        match = re.search(r"^METHOD:([A-Za-z]+)\r?$", content, re.MULTILINE | re.IGNORECASE)
+        if not match:
+            raise ValueError("A calendar body requires METHOD")
+        method = match.group(1)
+    return {"method": method.upper(), "content": content}
 
 
 def _unique_args(extra):

@@ -115,3 +115,16 @@ impl Template {
 impl TransportOption for Template {
     const NAME: &'static str = "postshiba.template";
 }
+
+/// An iCalendar body sent alongside the message's text and HTML.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Calendar {
+    /// REQUEST, CANCEL or REPLY, matching the METHOD in the calendar.
+    pub method: String,
+    /// UTF-8 iCalendar text.
+    pub content: String,
+}
+
+impl TransportOption for Calendar {
+    const NAME: &'static str = "postshiba.calendar";
+}

@@ -59,6 +59,19 @@ await sendEmail(step, config, {
 })
 ```
 
+## Send a calendar invitation
+
+Pass UTF-8 iCalendar text in `ics`. Match its `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). Keep the same idempotency key for retries and use a new key for each update.
+
+```ts
+await sendEmail(step, config, {
+  from: "hello@mail.example.com", to: ["you@example.com"],
+  subject: "Team meeting", text: "Join us for the team meeting.",
+  calendar: { method: "REQUEST", content: ics },
+  idempotencyKey: event.id,
+})
+```
+
 ## Webhooks
 
 ```ts

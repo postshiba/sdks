@@ -180,6 +180,18 @@ async fn a_cluster_and_team_send_with_the_email_id_as_the_idempotency_key(_app: 
 }
 
 #[laravel::test(app = create)]
+async fn calendar_survives_the_transport(_app: Application) {
+    let http = client::fake().with("*", fixture("email_send_response"));
+    let calendar = fixture("email_send_request")["calendar"].clone();
+    let option: postshiba_laravel::Calendar = serde_json::from_value(calendar.clone()).unwrap();
+    mail::to("you@example.com")
+        .send(receipt().with(option))
+        .await
+        .unwrap();
+    assert_eq!(http.sent()[0].data()["calendar"], calendar);
+}
+
+#[laravel::test(app = create)]
 async fn a_template_supplies_the_body(_app: Application) {
     let http = client::fake().with("*", fixture("email_send_template_response"));
     let template = || Template::new("welcome").variable("name", "Ada");

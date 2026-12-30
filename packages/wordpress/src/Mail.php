@@ -50,7 +50,12 @@ class Mail
             'subject' => (string) ($atts['subject'] ?? ''),
         ];
 
-        if ($html) {
+        if (strcasecmp(trim(explode(';', $contentType)[0]), 'text/calendar') === 0) {
+            if (!preg_match('/;\s*method\s*=\s*"?([a-z]+)"?(?:\s*;|\s*$)/i', $contentType, $matches)) {
+                preg_match('/^METHOD:([a-z]+)\r?$/im', $message, $matches);
+            }
+            $out['calendar'] = ['method' => strtoupper($matches[1] ?? ''), 'content' => $message];
+        } elseif ($html) {
             $out['html'] = $message;
             $out['text'] = self::plainText($message);
         } else {

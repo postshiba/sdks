@@ -159,6 +159,7 @@ describe('sendEmail', () => {
   });
 
   it('posts attachments with content_type', async () => {
+    const calendar = { method: 'CANCEL', content: 'BEGIN:VCALENDAR\nMETHOD:CANCEL\nEND:VCALENDAR' } as const;
     const { calls, impl } = captureFetch(okResponse());
 
     await sendEmail(
@@ -168,6 +169,7 @@ describe('sendEmail', () => {
         to: ['b@example.com'],
         subject: 'Hi',
         text: 'Hi',
+        calendar,
         attachments: [
           {
             filename: 'photo.png',
@@ -180,6 +182,7 @@ describe('sendEmail', () => {
     );
 
     const body = JSON.parse(calls[0]!.init.body as string);
+    expect(body.calendar).toEqual(calendar);
     expect(body.attachments).toEqual([
       { filename: 'photo.png', content_type: 'image/png', content: 'abc123' },
     ]);

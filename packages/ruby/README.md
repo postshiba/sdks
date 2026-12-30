@@ -39,6 +39,23 @@ Pass `cluster_id` to send `X-Capsule-Cluster-Id`. The path stays `POST /api/v1/e
 postshiba.send_email(body, cluster_id: "NmQpXr")
 ```
 
+### Send a calendar invitation
+
+Pass the UTF-8 iCalendar text directly. Use `REQUEST` for invitations and updates, `CANCEL` for cancellations, or `REPLY` for RSVPs. The `METHOD` inside `invite.ics` must match `calendar[:method]`.
+
+```ruby
+ics = File.read("invite.ics", encoding: "UTF-8")
+postshiba.send_email({
+  from: "hello@mail.example.com",
+  to: ["you@example.com"],
+  subject: "Team meeting",
+  text: "Join us for the team meeting.",
+  calendar: {method: "REQUEST", content: ics}
+})
+```
+
+PostShiba sends `text/calendar` alongside the other message bodies. Use `attachments` when you want a downloadable `.ics` file.
+
 ### Send in bulk
 
 Send up to 1,000 `messages` in one request. Each message has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.
@@ -108,6 +125,23 @@ Without Rails, require the adapter yourself:
 ```ruby
 require "postshiba/action_mailer"
 ```
+
+### Calendar invitations with Action Mailer
+
+If your mailer already builds a `text/calendar` alternative with a matching `METHOD`, run `bundle update postshiba` and restart your app and mail workers. The adapter forwards that part automatically.
+
+If you currently use `attachments["invite.ics"]`, replace that assignment with a calendar body in your mailer:
+
+```ruby
+def invitation(ics)
+  mail(from: "hello@mail.example.com", to: "you@example.com", subject: "Team meeting") do |format|
+    format.text { "Join us for the team meeting." }
+    format.text(content_type: "text/calendar; charset=UTF-8; method=REQUEST") { ics }
+  end
+end
+```
+
+Use one calendar body per message. Check the received message source for `text/calendar` with `method=REQUEST` inside `multipart/alternative`.
 
 ## API
 

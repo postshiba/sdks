@@ -9,6 +9,10 @@
   "subject": "PostShiba test",
   "text": "hello from PostShiba",
   "html": "<p>hello from PostShiba</p>",
+  "calendar": {
+    "method": "REQUEST",
+    "content": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//PostShiba//SDK//EN\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:meeting@mail.example.com\r\nDTSTAMP:20261230T120000Z\r\nDTSTART:20270115T140000Z\r\nDTEND:20270115T143000Z\r\nSUMMARY:Team meeting\r\nORGANIZER:mailto:hello@mail.example.com\r\nATTENDEE;RSVP=TRUE:mailto:you@example.com\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
   "attachments": [
     {
       "filename": "photo.png",

@@ -26,6 +26,7 @@ import {
   type RuntimeConfig,
   type Status,
   vOptions,
+  vCalendar,
   vPriority,
   vStatus,
   vTemplate,
@@ -151,6 +152,7 @@ export const sendEmail = mutation({
     uniqueArgs: v.optional(vUniqueArgs),
     tenant: v.optional(v.string()),
     attachments: v.optional(vAttachments),
+    calendar: v.optional(vCalendar),
     priority: v.optional(vPriority),
   },
   returns: v.id('emails'),
@@ -176,10 +178,11 @@ export const sendEmail = mutation({
     }
     if (
       args.template === undefined &&
+      args.calendar === undefined &&
       args.html === undefined &&
       args.text === undefined
     ) {
-      throw new Error('Either html, text, or template must be provided');
+      throw new Error('Provide html, text, a calendar, or a template');
     }
     if (args.template === undefined && args.subject.trim() === '') {
       throw new Error('Subject is required');
@@ -211,6 +214,7 @@ export const sendEmail = mutation({
       uniqueArgs: args.uniqueArgs,
       tenant: args.tenant,
       attachments: args.attachments,
+      calendar: args.calendar,
       priority,
       html: htmlContentId,
       text: textContentId,
@@ -264,6 +268,7 @@ const vDeliveryPayload = v.union(
     uniqueArgs: v.optional(vUniqueArgs),
     tenant: v.optional(v.string()),
     attachments: v.optional(vAttachments),
+    calendar: v.optional(vCalendar),
     html: v.optional(v.string()),
     text: v.optional(v.string()),
     template: v.optional(vTemplate),
@@ -297,6 +302,7 @@ export const getDeliveryPayload = internalQuery({
       uniqueArgs: email.uniqueArgs,
       tenant: email.tenant,
       attachments: email.attachments,
+      calendar: email.calendar,
       html: html ? new TextDecoder().decode(html.content) : undefined,
       text: text ? new TextDecoder().decode(text.content) : undefined,
       template: email.template,
@@ -363,6 +369,7 @@ export const deliver = internalAction({
           uniqueArgs: buildUniqueArgs(args.emailId, payload.uniqueArgs),
           tenant: payload.tenant,
           attachments: payload.attachments,
+          calendar: payload.calendar,
           idempotencyKey: args.emailId,
         },
       );

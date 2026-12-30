@@ -20,6 +20,7 @@ export {
 export type {
   PostShibaHttpConfig,
   SendAttachment,
+  SendCalendar,
   SendRequest,
   SendResult,
   UniqueArgValue,

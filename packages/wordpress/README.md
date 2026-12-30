@@ -39,6 +39,15 @@ Set a cluster id under **Settings → PostShiba**, or define `POSTSHIBA_CLUSTER_
 define('POSTSHIBA_CLUSTER_ID', 'NmQpXr');
 ```
 
+## Send a calendar invitation
+
+Use UTF-8 calendar text as the message. Match `method` to the file's `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). Passing the file as an attachment keeps it downloadable.
+
+```php
+wp_mail('you@example.com', 'Team meeting', file_get_contents(__DIR__.'/invite.ics'),
+    ['Content-Type: text/calendar; charset=UTF-8; method=REQUEST']);
+```
+
 ## Settings
 
 Open **Settings → PostShiba**. Set the API key, from email, optional from name, optional base URL, and optional cluster id. The default base URL is `https://app.postshiba.com`. Use **Send test email** to mail the current user.

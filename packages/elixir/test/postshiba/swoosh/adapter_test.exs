@@ -4,6 +4,12 @@ defmodule PostShiba.Swoosh.AdapterTest do
   alias PostShiba.Swoosh.Adapter
   alias PostShiba.Swoosh.Mapper
 
+  test "forwards the calendar provider option" do
+    calendar = %{"method" => "REPLY", "content" => "BEGIN:VCALENDAR\nMETHOD:REPLY\nEND:VCALENDAR"}
+    email = Swoosh.Email.new() |> Swoosh.Email.put_provider_option(:calendar, calendar)
+    assert Mapper.to_payload(email)["calendar"] == calendar
+  end
+
   test "maps to, from, subject, html, text, and attachments" do
     email =
       Swoosh.Email.new()

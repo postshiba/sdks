@@ -9,6 +9,47 @@ require "postshiba/action_mailer"
 class ActionMailerTest < Minitest::Test
   include FixtureHelper
 
+  def test_preserves_calendar_alternative_alongside_files
+    content = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nEND:VCALENDAR\r\n"
+    mail = Mail.new(from: "hello@example.com", to: "you@example.com")
+    alternatives = Mail::Part.new(content_type: "multipart/alternative")
+    alternatives.add_part(Mail::Part.new(content_type: "text/plain", body: "Meeting"))
+    alternatives.add_part(Mail::Part.new(content_type: "text/calendar; method=REQUEST", body: content))
+    mail.add_part(alternatives)
+    mail.attachments["other.ics"] = {mime_type: "text/calendar", content: content}
+    captured = nil
+    stub_request(:post, "https://app.postshiba.com/api/v1/emails")
+      .with { |req| captured = JSON.parse(req.body) }
+      .to_return(status: 201, body: fixture_json("email_send_response"))
+
+    PostShiba::ActionMailer::DeliveryMethod.new(api_key: "mail-key").deliver!(mail)
+    assert_equal "REQUEST", captured.dig("calendar", "method")
+    assert_equal content.delete("\r"), captured.dig("calendar", "content").delete("\r")
+    assert_equal "Meeting", captured["text"]
+    assert_equal ["other.ics"], captured["attachments"].map { |file| file["filename"] }
+  end
+
+  def test_calendar_only_uses_the_icalendar_method_when_mime_omits_it
+    mail = Mail.new(from: "hello@example.com", to: "you@example.com")
+    mail.content_type = "text/calendar; charset=UTF-8"
+    mail.body = "BEGIN:VCALENDAR\nMETHOD:CANCEL\nEND:VCALENDAR\n"
+    captured = nil
+    stub_request(:post, "https://app.postshiba.com/api/v1/emails")
+      .with { |req| captured = JSON.parse(req.body) }
+      .to_return(status: 201, body: fixture_json("email_send_response"))
+    PostShiba::ActionMailer::DeliveryMethod.new(api_key: "mail-key").deliver!(mail)
+    assert_equal "CANCEL", captured.dig("calendar", "method")
+    refute captured.key?("text")
+  end
+
+  def test_rejects_multiple_calendar_bodies_before_sending
+    mail = Mail.new(from: "hello@example.com", to: "you@example.com")
+    2.times { mail.add_part(Mail::Part.new(content_type: "text/calendar", body: "invite")) }
+    assert_raises(ArgumentError) do
+      PostShiba::ActionMailer::DeliveryMethod.new(api_key: "mail-key").deliver!(mail)
+    end
+  end
+
   def setup
     @png = Base64.decode64(fixture("email_send_request").dig("attachments", 0, "content"))
   end

@@ -11,6 +11,8 @@ const env = { POSTSHIBA_API_KEY: KEY, POSTSHIBA_TEAM_ID: "KjkAJW" };
 function sendFlags(body, attachPath) {
   return [
     "send",
+    "--data",
+    JSON.stringify({ calendar: body.calendar }),
     "--from",
     body.from,
     "--to",

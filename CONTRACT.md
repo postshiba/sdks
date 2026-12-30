@@ -49,6 +49,13 @@ HMAC-SHA256 of `{timestamp}.{rawBody}` compared to `X-Capsule-Signature` after s
 Use a constant-time compare.
 Fixture: `fixtures/catalog/webhook_verify.json`.
 
+## Calendar invitations
+
+`emails.send` and `emails.sendOnCluster` accept one optional `calendar` object.
+Send `content` as UTF-8 iCalendar text and `method` as `REQUEST`, `CANCEL` or `REPLY`,
+matching the VCALENDAR `METHOD`. Keep ordinary `.ics` files in `attachments`.
+Bulk sends do not support calendar bodies.
+
 ## Operations
 
 Load request and response bodies from `fixtures/catalog/<file>.json`. Do not invent payloads.
@@ -95,6 +102,7 @@ Load request and response bodies from `fixtures/catalog/<file>.json`. Do not inv
 | `inboxes.delete` | | DELETE | `/api/v1/inboxes/:id` | | `inbox_index` |
 | `messages.list` | | GET | `/api/v1/inboxes/:inboxId/inbound_messages` | | `[message]` |
 | `messages.get` | | GET | `/api/v1/inboxes/:inboxId/inbound_messages/:id` | | `message_show` |
+| `messages.update` | | PATCH | `/api/v1/inboxes/:inboxId/inbound_messages/:id` | `message_update_request` | `message_show` |
 | `messages.downloadAttachment` | | GET | `/api/v1/inboxes/:inboxId/inbound_messages/:id/attachments/:index` | | binary. Index is 1-based. Example index is `1`. Tests may assert the path only |
 | `events.listTeam` | | GET | `/api/v1/teams/:teamId/message_events` | | `[event]` |
 | `events.list` | | GET | `/api/v1/teams/:teamId/clusters/:clusterId/message_events` | | `[event]` |

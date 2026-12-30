@@ -22,6 +22,7 @@ import {
 } from '../component/shared.js';
 import {
   DEFAULT_BASE_URL,
+  type SendCalendar,
   DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
   parseWebhookEvents,
   verifyWebhookSignature,
@@ -41,6 +42,7 @@ export {
   vPriority,
   vStatus,
   vTemplate,
+  vCalendar,
   vUniqueArgs,
 } from '../component/shared.js';
 export type {
@@ -51,6 +53,7 @@ export type {
   Status,
   UniqueArgs,
 } from '../component/shared.js';
+export type { SendCalendar } from '../http/index.js';
 
 export const vOnEmailEventArgs = v.object({
   id: vEmailId,
@@ -155,6 +158,7 @@ export type Email = {
   html?: string;
   text?: string;
   template?: SendTemplate;
+  calendar?: SendCalendar;
 };
 
 export type SendEmailOptions = {
@@ -172,6 +176,7 @@ export type SendEmailOptions = {
   attachments?: { filename: string; contentType: string; content: string }[];
   priority?: Priority;
   template?: SendTemplate;
+  calendar?: SendCalendar;
 };
 
 /** `Response.json` is not available in every runtime the component targets. */
@@ -281,6 +286,7 @@ export class PostShiba {
       uniqueArgs: options.uniqueArgs,
       tenant: options.tenant,
       attachments: options.attachments,
+      calendar: options.calendar,
       priority: options.priority,
     });
     return id as EmailId;

@@ -44,6 +44,21 @@ Pass `cluster_id` to send `X-Capsule-Cluster-Id`. The path stays `POST /api/v1/e
 client.emails.send(body, cluster_id="NmQpXr")
 ```
 
+### Send a calendar invitation
+
+The `method` must match the calendar's `METHOD`: `REQUEST` for invitations and updates, `CANCEL` for cancellations, or `REPLY` for RSVPs.
+
+```python
+from pathlib import Path
+
+ics = Path("invite.ics").read_text(encoding="utf-8")
+client.emails.send({
+    "from": "hello@mail.example.com", "to": ["you@example.com"],
+    "subject": "Team meeting", "text": "Join us for the team meeting.",
+    "calendar": {"method": "REQUEST", "content": ics},
+})
+```
+
 ### Send in bulk
 
 Send up to 1,000 `messages` in one request. Each message has `to`, and optionally `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.
@@ -110,6 +125,12 @@ message.send()
 ```
 
 The backend calls `emails.send` without a cluster id. Call the client yourself to pin a cluster. `import postshiba` does not load Django.
+
+With Django, add one calendar alternative to `EmailMultiAlternatives` before `message.send()`. Use `attach()` for downloadable `.ics` files.
+
+```python
+message.attach_alternative(ics, "text/calendar; charset=UTF-8; method=REQUEST")
+```
 
 ## API
 

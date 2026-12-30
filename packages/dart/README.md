@@ -56,6 +56,18 @@ await client.emails.sendOnCluster(
 );
 ```
 
+## Send a calendar invitation
+
+Use UTF-8 iCalendar text in `ics` and match its `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). Use `attachments` for downloadable `.ics` files.
+
+```dart
+await client.emails.send({
+  "from": "hello@mail.example.com", "to": ["you@example.com"],
+  "subject": "Team meeting", "text": "Join us for the team meeting.",
+  "calendar": {"method": "REQUEST", "content": ics},
+});
+```
+
 ## Send in bulk
 
 Send up to 1,000 `messages` in one request. Each message has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.

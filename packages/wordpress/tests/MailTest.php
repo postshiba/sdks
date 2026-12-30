@@ -7,6 +7,17 @@ use PostShiba\Mail;
 
 final class MailTest extends TestCase
 {
+    public function testCalendarBody(): void
+    {
+        $ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nEND:VCALENDAR\r\n";
+        $payload = Mail::payload([
+            'message' => $ics,
+            'headers' => 'Content-Type: text/calendar; charset=UTF-8; method=REQUEST',
+        ], $this->settings());
+        $this->assertSame(['method' => 'REQUEST', 'content' => $ics], $payload['calendar']);
+        $this->assertArrayNotHasKey('text', $payload);
+    }
+
     public function testMapsToFromSubjectText(): void
     {
         $payload = Mail::payload([

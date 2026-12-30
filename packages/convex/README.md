@@ -102,6 +102,18 @@ await postshiba.sendEmail(ctx, {
 
 The same shape works on `@postshiba/convex/http` `sendEmail`.
 
+## Send a calendar invitation
+
+Deploy the updated component before sending calendar messages. Convex stores `calendar` with the queued email. Pass UTF-8 iCalendar text in `ics` with a matching `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). Use `attachments` for downloadable files.
+
+```ts
+await postshiba.sendEmail(ctx, {
+  from: "hello@mail.example.com", to: "you@example.com",
+  subject: "Team meeting", text: "Join us for the team meeting.",
+  calendar: { method: "REQUEST", content: ics },
+})
+```
+
 ## Webhooks
 
 Route PostShiba webhooks to the component:

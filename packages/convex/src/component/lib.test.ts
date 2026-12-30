@@ -113,8 +113,15 @@ describe('sendEmail', () => {
 
   it('rejects an email with neither html nor text', async () => {
     await expect(send({ html: undefined })).rejects.toThrow(
-      /html, text, or template/i,
+      /html, text, a calendar, or a template/i,
     );
+  });
+
+  it('queues a calendar-only message and returns the calendar on read', async () => {
+    const calendar = { method: 'REQUEST', content: 'BEGIN:VCALENDAR\nMETHOD:REQUEST\nEND:VCALENDAR' };
+    const emailId = await send({ html: undefined, calendar });
+    const email = await t.query(api.lib.get, { emailId });
+    expect(email?.calendar).toEqual(calendar);
   });
 
   it('rejects a blank subject', async () => {
@@ -369,6 +376,7 @@ describe('deliver', () => {
   it('posts stored attachments as content_type', async () => {
     const withFile = await insertTestEmail(t, {
       status: 'queued',
+      calendar: { method: 'REQUEST', content: 'BEGIN:VCALENDAR\nMETHOD:REQUEST\nEND:VCALENDAR' },
       attachments: [
         {
           filename: 'photo.png',
@@ -382,6 +390,7 @@ describe('deliver', () => {
     await t.action(internal.lib.deliver, { emailId: withFile._id });
 
     const body = JSON.parse(calls[0]!.init.body as string);
+    expect(body.calendar).toEqual(withFile.calendar);
     expect(body.attachments).toEqual([
       { filename: 'photo.png', content_type: 'image/png', content: 'abc123' },
     ]);

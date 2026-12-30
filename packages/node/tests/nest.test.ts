@@ -40,6 +40,7 @@ describe("PostShibaModule", () => {
       subject: "PostShiba test",
       html: "<p>hello from PostShiba</p>",
       text: "hello from PostShiba",
+      calendar: { method: "REQUEST", content: "BEGIN:VCALENDAR\nMETHOD:REQUEST\nEND:VCALENDAR" },
       attachments: [{ filename: "photo.png", content_type: "image/png", content: "abc" }],
     });
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -49,6 +50,7 @@ describe("PostShibaModule", () => {
       subject: "PostShiba test",
       html: "<p>hello from PostShiba</p>",
       text: "hello from PostShiba",
+      calendar: { method: "REQUEST", content: "BEGIN:VCALENDAR\nMETHOD:REQUEST\nEND:VCALENDAR" },
       attachments: [{ filename: "photo.png", content_type: "image/png", content: "abc" }],
     });
   });

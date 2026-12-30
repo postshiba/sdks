@@ -1,10 +1,10 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import { PostShiba } from "./index.js";
-import type { Json, PostShibaOptions } from "./index.js";
+import type { PostShibaOptions, SendCalendar, SendRequest } from "./index.js";
 
 export { PostShiba, PostShibaError } from "./index.js";
-export type { Id, Json, PostShibaOptions } from "./index.js";
+export type { Id, Json, PostShibaOptions, SendCalendar, SendRequest } from "./index.js";
 
 export const POSTSHIBA = "POSTSHIBA";
 
@@ -14,6 +14,7 @@ export type MailFields = {
   subject: string;
   html?: string;
   text?: string;
+  calendar?: SendCalendar;
   attachments?: unknown[];
   cc?: string | string[];
   bcc?: string | string[];
@@ -45,13 +46,14 @@ function uniqueArgsFromHeaders(headers: Record<string, string>): Record<string, 
 }
 
 export function sendMail(client: PostShiba, mail: MailFields) {
-  const body: Json = {
+  const body: SendRequest = {
     from: mail.from,
     to: asList(mail.to),
     subject: mail.subject,
   };
   if (mail.html !== undefined) body.html = mail.html;
   if (mail.text !== undefined) body.text = mail.text;
+  if (mail.calendar !== undefined) body.calendar = mail.calendar;
   if (mail.attachments !== undefined) body.attachments = mail.attachments;
   if (mail.cc !== undefined) body.cc = asList(mail.cc);
   if (mail.bcc !== undefined) body.bcc = asList(mail.bcc);

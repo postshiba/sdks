@@ -52,6 +52,11 @@ export const vUniqueArgValue = v.union(v.string(), v.number(), v.boolean());
 export const vUniqueArgs = v.record(v.string(), vUniqueArgValue);
 export type UniqueArgs = Infer<typeof vUniqueArgs>;
 
+export const vCalendar = v.object({
+  method: v.union(v.literal('REQUEST'), v.literal('CANCEL'), v.literal('REPLY')),
+  content: v.string(),
+});
+
 export const vTemplate = v.object({
   id: v.string(),
   variables: v.optional(v.record(v.string(), v.any())),

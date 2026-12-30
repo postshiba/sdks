@@ -154,6 +154,9 @@ async fn payload(email: &Email, options: Options, tenant: Option<&str>) -> larav
         body.insert("attachments".into(), attachments.into());
     }
 
+    if let Some(calendar) = email.option::<crate::Calendar>()? {
+        body.insert("calendar".into(), json!(calendar));
+    }
     if let Some(template) = email.option::<Template>()? {
         if email.html().is_some() || email.text().is_some() {
             return Err(laravel::Error::msg(

@@ -46,7 +46,7 @@ pub mod webhooks;
 pub use client::{Emails, PostShiba};
 pub use config::{DEFAULT_BASE_URL, DRIVER, PostShibaConfig, PostShibaMailer, WebhookConfig};
 pub use error::{ApiError, Error};
-pub use options::{Options, Template};
+pub use options::{Calendar, Options, Template};
 pub use provider::{PostShibaServiceProvider, register};
 pub use transport::PostShibaTransport;
 

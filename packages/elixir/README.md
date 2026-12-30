@@ -54,6 +54,19 @@ PostShiba.Emails.send(client, %{
 })
 ```
 
+## Send a calendar invitation
+
+Match the UTF-8 calendar's `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). Swoosh users can pass the same map with `Swoosh.Email.put_provider_option(email, :calendar, calendar)`.
+
+```elixir
+calendar = %{"method" => "REQUEST", "content" => File.read!("invite.ics")}
+PostShiba.Emails.send(client, %{
+  "from" => "hello@mail.example.com", "to" => ["you@example.com"],
+  "subject" => "Team meeting", "text" => "Join us for the team meeting.",
+  "calendar" => calendar
+})
+```
+
 ## Send in bulk
 
 Send up to 1,000 `messages` in one request. Each message has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.

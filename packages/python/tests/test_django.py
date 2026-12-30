@@ -16,6 +16,21 @@ if not settings.configured:
 from postshiba.django import EmailBackend, email_payload
 
 
+def test_calendar_alternative_survives_html_and_separate_file():
+    message = EmailMultiAlternatives(body="Meeting")
+    ics = "BEGIN:VCALENDAR\r\nMETHOD:REPLY\r\nEND:VCALENDAR\r\n"
+    message.attach_alternative("<p>Meeting</p>", "text/html")
+    message.attach_alternative(ics, 'text/calendar; charset=UTF-8; method="REPLY"')
+    message.attach("other.ics", ics, "text/calendar")
+    payload = email_payload(message)
+    assert payload["calendar"] == {"method": "REPLY", "content": ics}
+    assert payload["html"] == "<p>Meeting</p>"
+    assert [a["filename"] for a in payload["attachments"]] == ["other.ics"]
+    message.attach_alternative(ics, "text/calendar")
+    with pytest.raises(ValueError, match="calendar"):
+        email_payload(message)
+
+
 def test_django_maps_to_from_subject_html_text_attachments():
     captured = {}
 

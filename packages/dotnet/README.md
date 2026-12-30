@@ -53,6 +53,19 @@ await client.Emails.SendAsync(new Dictionary<string, object?>
 });
 ```
 
+## Send a calendar invitation
+
+Match the UTF-8 file's `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). Use `attachments` for downloadable `.ics` files.
+
+```csharp
+await client.Emails.SendAsync(new Dictionary<string, object?>
+{
+    ["from"] = "hello@mail.example.com", ["to"] = new[] { "you@example.com" },
+    ["subject"] = "Team meeting", ["text"] = "Join us for the team meeting.",
+    ["calendar"] = new { method = "REQUEST", content = await File.ReadAllTextAsync("invite.ics") }
+});
+```
+
 ## Send in bulk
 
 Send up to 1,000 `messages` in one request. Each message has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values. Bulk sends take no idempotency key: set `reference` and check `ListBulkAsync` before retrying a request that timed out.

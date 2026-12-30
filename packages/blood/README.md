@@ -48,6 +48,10 @@ Pass a JSON object as a string, or use `std.json.encode` on a typed value. JSON 
 - Set `client.team_id = "KjkAJW"` before a team request. For a sandbox send, include `"sandbox": true` in the body and call `client.emails_send_on_cluster("NmQpXr", body, "your-idempotency-key")`.
 - For bulk sends, set `reference` in the body. After a timeout, check `client.emails_list_bulk(.Some(reference))` before you retry.
 
+## Calendar invitations
+
+Pass `calendar` in the JSON string sent to `client.emails_send`. Use UTF-8 iCalendar text with a matching `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). Try the [complete invitation and file example](https://github.com/postshiba/sdks/blob/main/fixtures/catalog/email_send_request.json) with the offline stub above.
+
 ## Verify a webhook
 
 Pass the original request body before you parse JSON. `verify` checks the HMAC signature. Check timestamp freshness separately.

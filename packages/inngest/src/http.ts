@@ -6,6 +6,7 @@ export const DEFAULT_TENANT_SLUG = 'default';
 export const DEFAULT_SIGNATURE_TOLERANCE_SECONDS = 300;
 
 export type UniqueArgValue = string | number | boolean;
+export type SendCalendar = { method: 'REQUEST' | 'CANCEL' | 'REPLY'; content: string };
 
 export type SendAttachment = {
   filename: string;
@@ -29,6 +30,7 @@ export type SendRequest = {
   subject?: string;
   html?: string;
   text?: string;
+  calendar?: SendCalendar;
   template?: { id: string; variables?: Record<string, unknown> };
   headers?: Record<string, string>;
   uniqueArgs?: Record<string, UniqueArgValue>;
@@ -100,6 +102,7 @@ function buildSendBody(req: SendRequest): string {
   if (req.uniqueArgs !== undefined) body.unique_args = req.uniqueArgs;
   body.tenant = req.tenant ?? DEFAULT_TENANT_SLUG;
   if (req.sandbox !== undefined) body.sandbox = req.sandbox;
+  if (req.calendar !== undefined) body.calendar = req.calendar;
   if (req.attachments !== undefined && req.attachments.length > 0) {
     body.attachments = req.attachments.map((attachment) => ({
       filename: attachment.filename,

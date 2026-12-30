@@ -68,6 +68,23 @@ async fn send_receipt() -> laravel::Result<()> {
 
 Mailables, mail views, `cc`, `bcc`, `reply_to`, custom headers, and attachments work as usual. Attachments are sent base64-encoded, up to 10 files and 18 MB in total. Inline images (`embed`) fail the send, because the API has no inline attachments yet.
 
+### Send a calendar invitation
+
+Pass UTF-8 iCalendar text in `ics`. Match its `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). The transport option travels with the queued message.
+
+```rust
+use laravel::mail::{self, Message};
+use postshiba_laravel::Calendar;
+
+async fn send_invitation(ics: String) -> laravel::Result<()> {
+    let calendar = Calendar { method: "REQUEST".into(), content: ics };
+    mail::to("you@example.com")
+        .send(Message::new().subject("Team meeting").text("Join us.").with(calendar))
+        .await?;
+    Ok(())
+}
+```
+
 ### Unique args
 
 Unique args come back on every delivery webhook event for the email. Laravel tags are sent as unique args, and `Options` adds values of any JSON type:

@@ -47,6 +47,7 @@ if Code.ensure_loaded?(Swoosh.Adapter) do
       |> put_present("subject", email.subject)
       |> put_present("html", email.html_body)
       |> put_present("text", email.text_body)
+      |> put_present("calendar", email.provider_options[:calendar])
       |> put_present("headers", headers)
       |> put_present("unique_args", unique_args)
       |> put_present("attachments", Enum.map(List.wrap(email.attachments), &format_attachment/1))

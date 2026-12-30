@@ -41,6 +41,16 @@ Template send. Pass `--template` and `--var`. Skip `--html` and `--text`.
 postshiba send --from hello@mail.example.com --to you@example.com --template welcome --var name=Ada
 ```
 
+## Send a calendar invitation
+
+Use `jq` to read UTF-8 iCalendar text into the JSON body. Match the file's `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). `--attach` sends a downloadable file.
+
+```sh
+jq -n --rawfile ics invite.ics '{calendar: {method: "REQUEST", content: $ics}}' |
+  postshiba send --data - --from hello@mail.example.com --to you@example.com \
+    --subject "Team meeting" --text "Join us for the team meeting."
+```
+
 ## Send in bulk
 
 `emails send-bulk` posts up to 1,000 `messages` in one request. Each message has `to`, optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.

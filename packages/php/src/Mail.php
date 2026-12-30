@@ -51,6 +51,9 @@ class Mail
         if (array_key_exists('text', $input) && $input['text'] !== null) {
             $out['text'] = $input['text'];
         }
+        if (isset($input['calendar'])) {
+            $out['calendar'] = $input['calendar'];
+        }
 
         $cc = self::list($input['cc'] ?? []);
         if ($cc !== []) {

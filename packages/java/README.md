@@ -53,6 +53,18 @@ client.emails.sendOnCluster(
 );
 ```
 
+## Send a calendar invitation
+
+Use a UTF-8 iCalendar string for `ics`. Match its `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). Use `attachments` for downloadable `.ics` files.
+
+```java
+client.emails.send(Map.of(
+    "from", "hello@mail.example.com", "to", List.of("you@example.com"),
+    "subject", "Team meeting", "text", "Join us for the team meeting.",
+    "calendar", Map.of("method", "REQUEST", "content", ics)
+));
+```
+
 ## Send in bulk
 
 Send up to 1,000 `messages` in one request. Each message has `to` and can add `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.

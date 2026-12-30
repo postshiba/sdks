@@ -66,6 +66,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           headers?: Array<{ name: string; value: string }>;
           html?: string;
           template?: { id: string; variables?: Record<string, any> };
+          calendar?: { method: 'REQUEST' | 'CANCEL' | 'REPLY'; content: string };
           attachments?: Array<{
             filename: string;
             contentType: string;
@@ -142,6 +143,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           headers?: Array<{ name: string; value: string }>;
           html?: string;
           template?: { id: string; variables?: Record<string, any> };
+          calendar?: { method: 'REQUEST' | 'CANCEL' | 'REPLY'; content: string };
           attachments?: Array<{
             filename: string;
             contentType: string;

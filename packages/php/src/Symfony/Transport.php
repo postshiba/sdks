@@ -9,7 +9,12 @@ use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Header\HeaderInterface;
+use Symfony\Component\Mime\Message;
 use Symfony\Component\Mime\MessageConverter;
+use Symfony\Component\Mime\Part\AbstractMultipartPart;
+use Symfony\Component\Mime\Part\AbstractPart;
+use Symfony\Component\Mime\Part\DataPart;
+use Symfony\Component\Mime\Part\TextPart;
 
 class Transport extends AbstractTransport
 {
@@ -54,7 +59,7 @@ class Transport extends AbstractTransport
 
     protected function doSend(SentMessage $message): void
     {
-        $email = MessageConverter::toEmail($message->getOriginalMessage());
+        $email = $message->getOriginalMessage();
         $payload = self::map($email);
         $key = $email->getHeaders()->get('Idempotency-Key')?->getBodyAsString();
 
@@ -71,13 +76,29 @@ class Transport extends AbstractTransport
         }
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    public static function map(Email $email): array
+    /** @return array<string, mixed> */
+    public static function map(Message $email): array
     {
+        $parts = [];
+        $body = $email->getBody();
+        if ($body !== null) {
+            self::collectParts($body, $parts);
+        }
+        if (!isset($parts['calendar'])) {
+            $parts = [];
+            $email = MessageConverter::toEmail($email);
+        } elseif (!$email instanceof Email) {
+            // Symfony's converter only accepts plain + HTML alternatives.
+            $email = new Email($email->getHeaders(), $body);
+        }
+        $files = $email->getAttachments();
+        foreach ($parts['files'] ?? [] as $file) {
+            if (!in_array($file, $files, true)) {
+                $files[] = $file;
+            }
+        }
         $attachments = [];
-        foreach ($email->getAttachments() as $part) {
+        foreach ($files as $part) {
             $attachments[] = [
                 'filename' => $part->getFilename() ?: 'attachment',
                 'content_type' => $part->getMediaType().'/'.$part->getMediaSubtype(),
@@ -92,12 +113,45 @@ class Transport extends AbstractTransport
             'bcc' => self::addresses($email->getBcc()),
             'reply_to' => self::named(self::firstAddress($email->getReplyTo())),
             'subject' => (string) $email->getSubject(),
-            'html' => $email->getHtmlBody(),
-            'text' => $email->getTextBody(),
+            'text' => $email->getTextBody() ?? ($parts['plain'] ?? null)?->getBody(),
+            'html' => $email->getHtmlBody() ?? ($parts['html'] ?? null)?->getBody(),
+            'calendar' => $parts['calendar'] ?? null,
             'attachments' => $attachments,
             'headers' => self::extraHeaders($email),
             'unique_args' => self::uniqueArgs($email),
         ]);
+    }
+
+    private static function collectParts(AbstractPart $part, array &$parts): void
+    {
+        if ($part instanceof AbstractMultipartPart) {
+            foreach ($part->getParts() as $child) {
+                self::collectParts($child, $parts);
+            }
+            return;
+        }
+        if ($part instanceof DataPart) {
+            $parts['files'][] = $part;
+            return;
+        }
+        if (!$part instanceof TextPart || $part->getDisposition() === 'attachment') {
+            return;
+        }
+        // Email::setBody() can supply an explicit MIME tree without setting the text/html getters.
+        $type = $part->getMediaSubtype();
+        if ($type === 'plain' || $type === 'html') {
+            $parts[$type] ??= $part;
+        } elseif ($type === 'calendar') {
+            if (isset($parts['calendar'])) {
+                throw new \InvalidArgumentException('Only one calendar body is supported');
+            }
+            $content = $part->getBody();
+            $method = $part->getPreparedHeaders()->getHeaderParameter('Content-Type', 'method');
+            if (!$method && preg_match('/^METHOD:([a-z]+)\r?$/im', $content, $matches)) {
+                $method = $matches[1];
+            }
+            $parts['calendar'] = ['method' => strtoupper((string) $method), 'content' => $content];
+        }
     }
 
     public function __toString(): string

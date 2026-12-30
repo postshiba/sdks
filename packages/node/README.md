@@ -52,6 +52,20 @@ await postshiba.emails.sendOnCluster("NmQpXr", body, {
 })
 ```
 
+## Send a calendar invitation
+
+Use the UTF-8 text of `invite.ics` as `ics`. The `method` must match its `METHOD`: `REQUEST` for invitations and updates, `CANCEL` for cancellations, or `REPLY` for RSVPs. NestJS `sendMail` accepts the same `calendar` field.
+
+```ts
+await postshiba.emails.send({
+  from: "hello@mail.example.com", to: ["you@example.com"],
+  subject: "Team meeting", text: "Join us for the team meeting.",
+  calendar: { method: "REQUEST", content: ics },
+})
+```
+
+Use `attachments` for downloadable `.ics` files.
+
 ## Send in bulk
 
 Send up to 1,000 `messages` in one request. Each message has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.

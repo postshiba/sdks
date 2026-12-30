@@ -62,6 +62,19 @@ client.emails().send_on_cluster(
 )?;
 ```
 
+## Send a calendar invitation
+
+Match the UTF-8 file's `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). Use `attachments` for downloadable `.ics` files.
+
+```rust
+let ics = std::fs::read_to_string("invite.ics")?;
+client.emails().send(&json!({
+    "from": "hello@mail.example.com", "to": ["you@example.com"],
+    "subject": "Team meeting", "text": "Join us for the team meeting.",
+    "calendar": {"method": "REQUEST", "content": ics}
+}))?;
+```
+
 ## Send in bulk
 
 Send up to 1,000 `messages` in one request. Each message has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values.

@@ -1,0 +1,3 @@
+{
+  "install": "[ -d repos/sdks ] && cd repos/sdks; bash .cursor/install.sh"
+}

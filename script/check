@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# Build, test, or lint PostShiba SDKs with the toolchains from .cursor/install.sh.
+#
+#   script/check                          # build, test, and lint every package
+#   script/check test go ruby             # test two packages
+#   script/check lint                     # lint every package
+#   script/check exec script/test         # run any command with the toolchains
+#
+# CHECK_JOBS sets how many packages run at once (default 4).
+set -uo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source-path=SCRIPTDIR source=../.cursor/env.sh
+. "$root/.cursor/env.sh"
+
+all=(laravel-rust rust elixir java blood dotnet convex trigger inngest node cli ruby php wordpress python dart go skills)
+
+usage() {
+  sed -n '2,9s/^# \{0,1\}//p' "$0"
+  echo
+  echo "Packages: ${all[*]}"
+}
+
+action="${1:-all}"
+[[ $# -gt 0 ]] && shift
+case "$action" in
+  all) steps=(build test lint) ;;
+  build | test | lint) steps=("$action") ;;
+  exec) exec "$@" ;;
+  -h | --help | help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+selected=("$@")
+[[ ${#selected[@]} -gt 0 ]] || selected=("${all[@]}")
+for pkg in "${selected[@]}"; do
+  if [[ " ${all[*]} " != *" $pkg "* ]]; then
+    echo "unknown package: $pkg (choose from ${all[*]})" >&2
+    exit 2
+  fi
+done
+
+# Each step runs in a subshell with errexit on, inside the package directory.
+
+syntax_check() { # syntax_check "CMD" PATTERN...
+  local cmd="$1" f
+  shift
+  while IFS= read -r f; do
+    # shellcheck disable=SC2086
+    $cmd "$f" >/dev/null
+  done < <(git ls-files --cached --others --exclude-standard -- "$@")
+}
+
+build() {
+  case "$1" in
+    node | convex | inngest | trigger) npm run --silent build ;;
+    cli) npm pack --dry-run --silent ;;
+    python)
+      # setuptools leaves build/ behind, so build from a copy.
+      mkdir -p "$out/python"
+      cp -r pyproject.toml README.md postshiba "$out/python/"
+      python3 -m pip wheel --quiet --disable-pip-version-check --wheel-dir "$out" "$out/python"
+      ;;
+    php | wordpress) composer dump-autoload --optimize --quiet ;;
+    ruby) gem build --quiet postshiba.gemspec --output "$out/postshiba.gem" ;;
+    go) go build -o /dev/null ./... ;;
+    java) ./mvnw -q -B -DskipTests package ;;
+    rust | laravel-rust) cargo build --locked --quiet ;;
+    dotnet) dotnet build --nologo -v quiet ;;
+    elixir) mix compile ;;
+    dart) dart pub get ;;
+    blood) blood check ;;
+    skills) bash script/check ;;
+  esac
+}
+
+run_tests() {
+  case "$1" in
+    cli | node | convex | inngest | trigger) npm test --silent ;;
+    python) python3 -m pytest -q ;;
+    php | wordpress) composer test ;;
+    ruby) bundle exec rake test ;;
+    go) go test ./... ;;
+    java) ./mvnw -q -B test ;;
+    rust | laravel-rust) cargo test --locked --quiet ;;
+    dotnet) dotnet test --nologo ;;
+    elixir) mix test ;;
+    dart) dart test ;;
+    blood) sh test ;;
+    skills) bash script/check ;;
+  esac
+}
+
+lint() {
+  case "$1" in
+    cli | node | inngest | trigger) npm exec --no -- tsc --noEmit ;;
+    convex) npm run --silent typecheck ;;
+    python) ruff check --no-cache --isolated --select E9,F . ;;
+    php | wordpress)
+      composer validate --quiet --no-check-publish
+      syntax_check "php -l" '*.php'
+      ;;
+    ruby) syntax_check "ruby -wc" '*.rb' '*.gemspec' Gemfile Rakefile ;;
+    go)
+      local unformatted
+      unformatted="$(gofmt -l .)"
+      if [[ -n "$unformatted" ]]; then
+        echo "gofmt needed: $unformatted"
+        return 1
+      fi
+      go vet ./...
+      ;;
+    java) ./mvnw -q -B clean test-compile -Dmaven.compiler.showWarnings=true \
+      -Dmaven.compiler.showDeprecation=true -Dmaven.compiler.failOnWarning=true ;;
+    rust | laravel-rust)
+      cargo fmt --check
+      cargo clippy --all-targets --locked --quiet -- -D warnings
+      ;;
+    dotnet) dotnet format --verify-no-changes ;;
+    elixir)
+      mix format --check-formatted
+      env MIX_ENV=test mix compile --warnings-as-errors
+      ;;
+    dart)
+      dart analyze
+      dart format --output=none --set-exit-if-changed .
+      ;;
+    blood)
+      python3 generate.py --check
+      blood lint ./*.blood
+      ;;
+    skills)
+      bash script/check
+      python3 -m json.tool .cursor-plugin/plugin.json >/dev/null
+      python3 -m json.tool mcp.json >/dev/null
+      ;;
+  esac
+}
+
+out="$(mktemp -d)"
+trap 'rm -rf "$out"' EXIT
+
+# Runs one step and sets $status. The subshell must not sit inside an `if`
+# or `||`, or bash would ignore its errexit.
+run_step() {
+  local fn="$1"
+  [[ "$fn" == test ]] && fn=run_tests
+  (set -e; cd "$root/packages/$2"; "$fn" "$2") </dev/null
+  status=$?
+}
+
+run_pkg() {
+  local pkg="$1" step status result=0 start=$SECONDS
+  for step in "${steps[@]}"; do
+    echo "==> $step $pkg"
+    run_step "$step" "$pkg"
+    if [[ $status -eq 0 ]]; then
+      echo "ok $step $pkg"
+    else
+      echo "fail $step $pkg"
+      result=1
+    fi
+  done
+  echo "$result $((SECONDS - start))" >"$out/$pkg.result"
+}
+
+if [[ ${#selected[@]} -eq 1 ]]; then
+  run_pkg "${selected[0]}"
+  read -r failed _ <"$out/${selected[0]}.result"
+else
+  failed=0
+  for pkg in "${selected[@]}"; do
+    while [[ "$(jobs -rp | wc -l)" -ge "${CHECK_JOBS:-4}" ]]; do
+      wait -n || true
+    done
+    (
+      run_pkg "$pkg" >"$out/$pkg.log" 2>&1
+      read -r result secs <"$out/$pkg.result"
+      if [[ $result -eq 0 ]]; then
+        echo "ok $pkg (${secs}s)"
+      else
+        { echo "fail $pkg"; cat "$out/$pkg.log"; } >"$out/$pkg.report"
+        cat "$out/$pkg.report"
+      fi
+    ) &
+  done
+  wait
+  for pkg in "${selected[@]}"; do
+    grep -q '^0 ' "$out/$pkg.result" 2>/dev/null || failed=1
+  done
+fi
+
+if [[ $failed -ne 0 ]]; then
+  echo "script/check $action failed"
+  exit 1
+fi
+echo "script/check $action passed"

@@ -119,11 +119,8 @@ fetch() {
   case "$url" in
     *.zip)
       unzip -q "$tmp/archive" -d "$tmp/out"
-      if [[ "$strip" == 1 ]]; then
-        rmdir "$dir" && mv "$tmp"/out/* "$dir"
-      else
-        rmdir "$dir" && mv "$tmp/out" "$dir"
-      fi
+      rmdir "$dir"
+      if [[ "$strip" == 1 ]]; then mv "$tmp"/out/* "$dir"; else mv "$tmp/out" "$dir"; fi
       ;;
     *) tar -xf "$tmp/archive" -C "$dir" --strip-components="$strip" ;;
   esac
@@ -162,7 +159,8 @@ wants elixir && apt_pkgs+=(libncurses6)
 if wants java && ! javac -version 2>&1 | grep -Eq 'javac (1[7-9]|[2-9][0-9])'; then
   apt_pkgs+=(openjdk-21-jdk-headless)
 fi
-if wants dotnet && ! dotnet --list-runtimes 2>/dev/null | grep -q '^Microsoft.NETCore.App 8\.'; then
+if wants dotnet && ! { dotnet --list-sdks 2>/dev/null | grep -q . &&
+  dotnet --list-runtimes 2>/dev/null | grep -q '^Microsoft.NETCore.App 8\.'; }; then
   apt_pkgs+=(dotnet-sdk-8.0)
 fi
 
@@ -368,9 +366,21 @@ deps_go() {
 }
 
 deps_java() {
+  local mvn=(./mvnw -q -B -U)
+  # Maven Central sometimes drops connections from cloud VMs. Retries go
+  # through Google's mirror, under the same id so later builds reuse the files.
+  if [[ "${attempt:-1}" -gt 1 && ! -f "$HOME/.m2/settings.xml" ]]; then
+    cat >"$work/settings.xml" <<'XML'
+<settings><mirrors><mirror>
+  <id>central</id><mirrorOf>central</mirrorOf>
+  <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+</mirror></mirrors></settings>
+XML
+    mvn+=(-s "$work/settings.xml")
+  fi
   # Maven resolves its test runner only when tests run, so run them once.
-  ./mvnw -q -B -U test-compile
-  once target/.sdks-stamp "pom.xml" ./mvnw -q -B -U test
+  once target/.sdks-stamp "pom.xml" "${mvn[@]}" package
+  "${mvn[@]}" test-compile
 }
 
 deps_rust() {
@@ -411,15 +421,19 @@ deps_for() {
 }
 
 echo "==> dependencies"
-# Package registries fail now and then, so give each package a second try.
+# Package registries fail now and then, so retry each package with backoff.
 deps_with_retry() {
-  local status
-  (set -e; deps_for "$1")
-  status=$?
-  [[ $status -eq 0 ]] && return 0
-  echo "retrying $1"
-  sleep 3
-  deps_for "$1"
+  local attempt status
+  for attempt in 1 2 3; do
+    set +e
+    (set -e; deps_for "$1")
+    status=$?
+    set -e
+    [[ $status -eq 0 ]] && return 0
+    [[ $attempt -lt 3 ]] || return "$status"
+    echo "retrying $1"
+    sleep $((attempt * 5))
+  done
 }
 
 for pkg in "${selected[@]}"; do

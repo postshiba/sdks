@@ -110,8 +110,11 @@ lint() {
       fi
       go vet ./...
       ;;
-    java) ./mvnw -q -B clean test-compile -Dmaven.compiler.showWarnings=true \
-      -Dmaven.compiler.showDeprecation=true -Dmaven.compiler.failOnWarning=true ;;
+    java)
+      rm -rf target/classes target/test-classes
+      ./mvnw -q -B test-compile -Dmaven.compiler.showWarnings=true \
+        -Dmaven.compiler.showDeprecation=true -Dmaven.compiler.failOnWarning=true
+      ;;
     rust | laravel-rust)
       cargo fmt --check
       cargo clippy --all-targets --locked --quiet -- -D warnings
